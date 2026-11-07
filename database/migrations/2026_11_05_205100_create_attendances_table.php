@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('attendances', function (Blueprint $table) {
             $table->id();
             $table->foreignId('lecture_id')->constrained('lectures');
-            $table->foreignId('student_id')->constrained('students');
+           $table->foreignId('student_id')->constrained('students', 'student_id');
             $table->string('status');
             $table->timestamps();
         });

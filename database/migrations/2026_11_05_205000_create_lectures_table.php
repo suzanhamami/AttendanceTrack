@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('title');
             $table->date('lecture_date');
-            $table->foreignId('section_id')->constrained('sections');
+          $table->foreignId('section_id')->constrained('sections', 'section_id');
             $table->timestamps();
         });
     }
