@@ -1,32 +1,92 @@
+
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\LectureController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\Homework1\LectureController as Homework1LectureController;
 use App\Http\Controllers\Homework1\AttendanceController as Homework1AttendanceController;
 
+// ========================================
+// SHARED LOGIN AND LOGOUT
+// ========================================
+
 Route::get('/', function () {
-    return view('welcome');
+    return redirect()->route('login');
 });
 
-Route::get('/lectures', [LectureController::class, 'index']);
-Route::get('/lectures/{id}', [LectureController::class, 'show']);
-Route::post('/lectures', [LectureController::class, 'store']);
-Route::put('/lectures/{id}', [LectureController::class, 'update']);
-Route::delete('/lectures/{id}', [LectureController::class, 'destroy']);
-Route::get('/attendances', [AttendanceController::class, 'index']);
-Route::get('/attendances/{id}', [AttendanceController::class, 'show']);
-Route::post('/attendances', [AttendanceController::class, 'store']);
-Route::put('/attendances/{id}', [AttendanceController::class, 'update']);
-Route::delete('/attendances/{id}', [AttendanceController::class, 'destroy']);
-Route::get('/hw1/lectures', [Homework1LectureController::class, 'index']);
-Route::get('/hw1/attendances', [Homework1AttendanceController::class, 'index']);
-Route::get('/hw1/lectures/{id}', [Homework1LectureController::class, 'show']);
-Route::post('/hw1/lectures', [Homework1LectureController::class, 'store']);
-Route::put('/hw1/lectures/{id}', [Homework1LectureController::class, 'update']);
-Route::delete('/hw1/lectures/{id}', [Homework1LectureController::class, 'destroy']);
-Route::get('/hw1/attendances/{id}', [Homework1AttendanceController::class, 'show']);
-Route::post('/hw1/attendances', [Homework1AttendanceController::class, 'store']);
-Route::put('/hw1/attendances/{id}', [Homework1AttendanceController::class, 'update']);
-Route::delete('/hw1/attendances/{id}', [Homework1AttendanceController::class, 'destroy']);
+Route::get('/login', [AuthController::class, 'showLogin'])
+    ->name('login');
+
+Route::post('/login', [AuthController::class, 'login'])
+    ->name('login.post');
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout');
+
+
+// ========================================
+// HOMEWORK 1 - FAKE DATA
+// ========================================
+
+// Manager and Employee
+Route::middleware('role:manager,employee')
+    ->prefix('hw1')
+    ->group(function () {
+
+        Route::get('/lectures', [Homework1LectureController::class, 'index']);
+        Route::get('/lectures/{id}', [Homework1LectureController::class, 'show']);
+        Route::post('/lectures', [Homework1LectureController::class, 'store']);
+        Route::put('/lectures/{id}', [Homework1LectureController::class, 'update']);
+
+        Route::get('/attendances', [Homework1AttendanceController::class, 'index']);
+        Route::get('/attendances/{id}', [Homework1AttendanceController::class, 'show']);
+        Route::post('/attendances', [Homework1AttendanceController::class, 'store']);
+        Route::put('/attendances/{id}', [Homework1AttendanceController::class, 'update']);
+    });
+
+// Manager Only
+Route::middleware('role:manager')
+    ->group(function () {
+
+        Route::delete('/hw1/lectures/{id}', [Homework1LectureController::class, 'destroy']);
+        Route::delete('/hw1/attendances/{id}', [Homework1AttendanceController::class, 'destroy']);
+    });
+
+
+// ========================================
+// HOMEWORK 2 - MYSQL CRUD
+// ========================================
+
+// Database-authenticated managers and employees
+Route::middleware(['auth', 'role:manager,employee'])
+    ->group(function () {
+
+        // Lecture CRUD
+        Route::resource('lectures', LectureController::class)
+            ->except(['destroy']);
+
+        // Attendance CRUD
+        Route::resource('attendances', AttendanceController::class)
+            ->except(['destroy']);
+    });
+
+// Only database-authenticated managers can delete
+Route::middleware(['auth', 'role:manager'])
+    ->group(function () {
+
+        Route::delete('/lectures/{id}', [LectureController::class, 'destroy'])
+            ->name('lectures.destroy');
+
+        Route::delete('/attendances/{id}', [AttendanceController::class, 'destroy'])
+            ->name('attendances.destroy');
+    });
+// Connected Homework 2 dashboard (does not change Homework 1 routes).
+\Illuminate\Support\Facades\Route::get('/dashboard', function () {
+    return view('dashboard', [
+        'lectureCount' => \App\Models\Lecture::count(),
+        'attendanceCount' => \App\Models\Attendance::count(),
+        'studentCount' => \App\Models\Student::count(),
+    ]);
+})->middleware(['auth', 'role:manager,employee'])->name('dashboard');

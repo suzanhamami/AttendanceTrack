@@ -6,17 +6,27 @@ use Illuminate\Database\Eloquent\Model;
 
 class Attendance extends Model
 {
-     protected $fillable = [
+    protected $table = 'attendances';
+
+    protected $fillable = [
         'lecture_id',
         'student_id',
-        'status'
+        'status',
+        'notes',
+        'recorded_at',
     ];
-     public function lecture()
+
+    protected $casts = [
+        'recorded_at' => 'datetime',
+    ];
+
+    public function lecture()
     {
-        return $this->belongsTo(Lecture::class);
+        return $this->belongsTo(Lecture::class, 'lecture_id', 'id');
     }
-     public function student()
+
+    public function student()
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class, 'student_id', 'student_id');
     }
 }

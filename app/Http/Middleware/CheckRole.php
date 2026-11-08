@@ -7,34 +7,41 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
+
 class CheckRole
 {
     public function handle(Request $request, Closure $next, ...$roles): Response
     {
-        if (!Auth::check()) {
-            return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
+        // Homework 1: Temporary session-based login
+        $userRole = $request->session()->get('hw1_role');
+
+        // Homework 2: Database-based login
+        if (Auth::check()) {
+            $user = Auth::user();
+
+            $userRole = null;
+
+            if (method_exists($user, 'role') && $user->role) {
+                $userRole = strtolower($user->role->role_name);
+            }
+
+            if (!$userRole && $user->role_id == 1) {
+                $userRole = 'manager';
+            } elseif (!$userRole && $user->role_id == 2) {
+                $userRole = 'employee';
+            }
         }
 
-        $user = Auth::user();
-
-        // 1. Try resolving via relationship
-        $userRole = null;
-        if ($user->role) {
-            $userRole = strtolower($user->role->role_name);
+        // User must be logged in
+        if (!$userRole) {
+            return redirect()->route('login');
         }
 
-        // 2. Fallback: if role_id is 1, treat as manager
-        if (!$userRole && $user->role_id == 1) {
-            $userRole = 'manager';
-        } elseif (!$userRole && $user->role_id == 2) {
-            $userRole = 'employee';
-        }
-
-        // 3. Verify against allowed roles
+        // Check if the user has permission
         $allowedRoles = array_map('strtolower', $roles);
 
-        if (!in_array($userRole, $allowedRoles)) {
-            abort(403, 'Unauthorized access: You do not have permission to perform this action.');
+        if (!in_array(strtolower($userRole), $allowedRoles, true)) {
+            abort(403, 'You do not have permission.');
         }
 
         return $next($request);
