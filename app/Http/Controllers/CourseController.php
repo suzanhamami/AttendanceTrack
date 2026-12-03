@@ -78,12 +78,20 @@ class CourseController extends Controller
 {
     $validated = $request->validated();
 
+    // Prevent a course from being set as its own prerequisite
+    if (!empty($validated['prerequisite_id']) && $validated['prerequisite_id'] == $course->course_id) {
+        return back()
+            ->withInput()
+            ->withErrors(['prerequisite_id' => 'A course cannot be a prerequisite of itself.']);
+    }
+
     $course->update($validated);
 
     return redirect()
         ->route('courses.index')
         ->with('success', 'Course updated successfully.');
 }
+
     public function toggleStatus(Course $course)
     {
         $course->status = ($course->status === 'active') ? 'inactive' : 'active';
