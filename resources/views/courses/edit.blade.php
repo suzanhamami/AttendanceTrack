@@ -24,15 +24,24 @@
                 <div class="col-md-8">
                     <label class="form-label">Course Name</label>
                     <input type="text" name="course_name" class="form-control" value="{{ old('course_name', $course->course_name) }}" required>
+                    @error('course_name')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Course Code</label>
                     <input type="text" name="course_code" class="form-control" value="{{ old('course_code', $course->course_code) }}" required>
+                    @error('course_code')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="col-md-4">
                     <label class="form-label">Credit Hours (1-6)</label>
                     <input type="number" name="credit_hours" class="form-control" min="1" max="6" value="{{ old('credit_hours', $course->credit_hours) }}" required>
+                    @error('credit_hours')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Department</label>
@@ -43,6 +52,9 @@
                             </option>
                         @endforeach
                     </select>
+                    @error('department_id')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-4">
                     <label class="form-label">Semester</label>
@@ -53,6 +65,9 @@
                             </option>
                         @endforeach
                     </select>
+                    @error('semester_id')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="col-md-6">
@@ -64,10 +79,16 @@
                             </option>
                         @endforeach
                     </select>
+                    @error('instructor_id')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
                 <div class="col-md-6">
                     <label class="form-label">Academic Year</label>
                     <input type="text" name="academic_year" class="form-control" value="{{ old('academic_year', $course->academic_year) }}" required>
+                    @error('academic_year')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="col-md-12">
@@ -80,11 +101,17 @@
                             </option>
                         @endforeach
                     </select>
+                    @error('prerequisite_id')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="col-md-12">
                     <label class="form-label">Description (Optional)</label>
                     <textarea name="description" class="form-control" rows="3">{{ old('description', $course->description) }}</textarea>
+                    @error('description')
+                        <div class="text-danger">{{ $message }}</div>
+                    @enderror
                 </div>
             </div>
 

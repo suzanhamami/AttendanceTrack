@@ -5,7 +5,9 @@ use App\Models\Course;
 use App\Models\Department;
 use App\Models\Semester;
 use App\Models\User;
-use Illuminate\Http\Request;                                                             /**
+use Illuminate\Http\Request;  
+use App\Http\Requests\StoreCourseRequest;
+use App\Http\Requests\UpdateCourseRequest;                                                           /**
  * Project: AttendanceTrack - Module 2 (Course Management)
  * Student Name: [Louay Arnaba Khordaji]
  * Student ID: [202310241]
@@ -45,26 +47,17 @@ class CourseController extends Controller
         return view('courses.create', compact('departments', 'semesters', 'instructors', 'prerequisites'));
     }
 
-   public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'course_name' => 'required|string|min:3|max:100|unique:courses,course_name',
-            'course_code' => 'required|string|max:20|unique:courses,course_code',
-            'credit_hours' => 'required|integer|between:1,6',
-            'department_id' => 'required|exists:departments,department_id',
-            'instructor_id' => 'required|exists:users,user_id',
-            'semester_id' => 'required|exists:semesters,semester_id',
-            'academic_year' => 'required|string|max:20',
-            'description' => 'nullable|string|max:500',
-            'prerequisite_id' => 'nullable|exists:courses,course_id',
-        ]);
+  public function store(StoreCourseRequest $request)
+{
+    $validated = $request->validated();
+    $validated['status'] = 'active';
 
-        $validated['status'] = 'active';
-        Course::create($validated);
+    Course::create($validated);
 
-        return redirect()->route('courses.index')->with('success', 'Course added successfully.');
-    }
-
+    return redirect()
+        ->route('courses.index')
+        ->with('success', 'Course added successfully.');
+}
     public function show(Course $course)
     {
         $course->load(['department', 'instructor', 'semester', 'prerequisite']);
@@ -81,25 +74,16 @@ class CourseController extends Controller
         return view('courses.edit', compact('course', 'departments', 'semesters', 'instructors', 'prerequisites'));
     }
 
-    public function update(Request $request, Course $course)
-    {
-        $validated = $request->validate([
-            'course_name' => 'required|string|min:3|max:100|unique:courses,course_name,' . $course->course_id . ',course_id',
-            'course_code' => 'required|string|max:20|unique:courses,course_code,' . $course->course_id . ',course_id',
-            'credit_hours' => 'required|integer|between:1,6',
-            'department_id' => 'required|exists:departments,department_id',
-            'instructor_id' => 'required|exists:users,user_id',
-            'semester_id' => 'required|exists:semesters,semester_id',
-            'academic_year' => 'required|string|max:20',
-            'description' => 'nullable|string|max:500',
-            'prerequisite_id' => 'nullable|different:course_id|exists:courses,course_id',
-        ]);
+  public function update(UpdateCourseRequest $request, Course $course)
+{
+    $validated = $request->validated();
 
-        $course->update($validated);
+    $course->update($validated);
 
-        return redirect()->route('courses.index')->with('success', 'Course updated successfully.');
-    }
-
+    return redirect()
+        ->route('courses.index')
+        ->with('success', 'Course updated successfully.');
+}
     public function toggleStatus(Course $course)
     {
         $course->status = ($course->status === 'active') ? 'inactive' : 'active';

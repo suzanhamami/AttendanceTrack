@@ -45,6 +45,7 @@
                         <i class="bi bi-box-arrow-right"></i> Logout
                     </button>
                 </form>
+                
             </div>
             @endauth
         </div>

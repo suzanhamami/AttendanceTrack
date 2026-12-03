@@ -16,34 +16,38 @@ class AuthController extends Controller
     }
 
     public function login(Request $request)
-    {
-        $credentials = $request->validate([
-            'username' => 'required|string',
-            'password' => 'required|string',
-        ], [
-            'username.required' => 'The username field is required.',
-            'password.required' => 'The password field is required.',
-        ]);
+{
+    $credentials = $request->validate([
+        'username' => 'required|string',
+        'password' => 'required|string',
+    ]);
 
-        if (Auth::attempt([
-            'username' => $credentials['username'],
-            'password' => $credentials['password'],
-            'status' => 'active'
-        ])) {
-            $request->session()->regenerate();
-            return redirect()->intended(route('courses.index'));
-        }
+    if (Auth::attempt([
+        'username' => $credentials['username'],
+        'password' => $credentials['password'],
+        'status'   => 'active',
+    ])) {
+        // Regenerate session ID to prevent Session Fixation
+        $request->session()->regenerate();
 
-        return back()->withErrors([
-            'username' => 'Invalid credentials or inactive account status.',
-        ])->onlyInput('username');
+        // Store additional user data in the session
+        session(['user_role' => Auth::user()->role->role_name ?? null]);
+
+        return redirect()->intended(route('courses.index'));
     }
 
+    return back()->withErrors([
+        'username' => 'Invalid credentials or inactive account.',
+    ]);
+}
     public function logout(Request $request)
-    {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
-        return redirect()->route('login');
-    }
+{
+    Auth::logout();
+
+    // Clear all session data and regenerate the session ID and CSRF token
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    return redirect()->route('login')->with('success', 'Logged out successfully.');
+}
 }
