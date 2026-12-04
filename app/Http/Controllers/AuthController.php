@@ -22,14 +22,14 @@ class AuthController extends Controller
             'username' => 'required|string',
             'password' => 'required|string',
         ], [
-            'username.required' => 'The username field is required.',
+            'username.required' => 'The username field is required.', //custom error messages
             'password.required' => 'The password field is required.',
         ]);
 
         if (Auth::attempt([
             'username' => $credentials['username'],
             'password' => $credentials['password'],
-            'status' => 'active'
+            'status' => 'active' //if account is active, blocks inactive accounts
         ])) {
             $request->session()->regenerate();
             // return redirect()->intended(route('courses.index'));

@@ -39,7 +39,7 @@ class Section extends Model
             'student_id'       // Foreign key for Student in pivot
         )
         ->using(StudentSection::class)
-        ->withPivot('registration_date', 'student_section_id')
-        ->withTimestamps();
+        ->withPivot('registration_date', 'student_section_id');
+        // ->withTimestamps();
     }
 }

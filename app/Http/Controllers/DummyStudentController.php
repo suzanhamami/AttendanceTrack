@@ -53,13 +53,13 @@ class DummyStudentController extends Controller
     {
         // عرض قائمة الطلاب
         $students = $this->mockStudents;
-        return view('students.index', compact('students'));
+        return view('students.dummy_index', compact('students'));
     }
 
     public function create()
     {
         // عرض واجهة إضافة طالب جديد
-        return view('students.create');
+        return view('students.dummy_create');
     }
 
     public function store(Request $request)
@@ -71,7 +71,7 @@ class DummyStudentController extends Controller
     public function show($id)
     {
         $student = collect($this->mockStudents)->firstWhere('id', $id);
-        return view('students.show', compact('student'));
+        return view('students.dummy_show', compact('student'));
     }
 
     /**
@@ -80,7 +80,7 @@ class DummyStudentController extends Controller
     public function edit($id)
     {
         $student = collect($this->mockStudents)->firstWhere('id', $id);
-        return view('students.edit', compact('student'));
+        return view('students.dummy_edit', compact('student'));
     }
 
     /**
@@ -96,6 +96,6 @@ class DummyStudentController extends Controller
      */
     public function destroy($id)
     {
-        return redirect()->route('students.index')->with('success', 'Student deleted successfully');
+        return redirect()->route('dummy.students.index')->with('success', 'Student deleted successfully');
     }
 }
