@@ -14,9 +14,15 @@
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-primary text-white text-center py-3">
                     <h4 class="mb-0 fw-bold">AttendanceTrack System</h4>
-                    <small> Login </small>
+                    <small>Login</small>
                 </div>
                 <div class="card-body p-4">
+                    @if(session('success'))
+                        <div class="alert alert-success">
+                            {{ session('success') }}
+                        </div>
+                    @endif
+
                     @if($errors->any())
                         <div class="alert alert-danger">
                             <ul class="mb-0">
@@ -32,11 +38,17 @@
                         <div class="mb-3">
                             <label for="username" class="form-label">Username</label>
                             <input type="text" name="username" id="username" class="form-control" value="{{ old('username') }}" required autofocus>
+                            @error('username')
+                                <div class="text-danger">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <div class="mb-3">
                             <label for="password" class="form-label">Password</label>
                             <input type="password" name="password" id="password" class="form-control" required>
+                            @error('password')
+                                <div class="text-danger">{{ $message }}</div>
+                            @enderror
                         </div>
 
                         <button type="submit" class="btn btn-primary w-100 py-2">Sign In</button>

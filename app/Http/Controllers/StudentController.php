@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreStudentRequest;
+use App\Http\Requests\UpdateStudentRequest;
 use App\Models\Student;
 use App\Models\Department;
 use Illuminate\Http\Request;
@@ -46,21 +48,10 @@ class StudentController extends Controller
         return view('students.create', compact('departments'));
     }
 
-    public function store(Request $request)
+    public function store(StoreStudentRequest $request)
     {
-        $validated = $request->validate([
-            'full_name'     => 'required|string|min:3|max:100',
-            'university_id' => 'required|string|unique:students,university_id',
-            'national_id'   => 'required|string|digits:11|unique:students,national_id',
-            'birth_date'    => 'required|date|before_or_equal:' . now()->subYears(17)->format('Y-m-d'),
-            'phone'         => 'required|string|max:15',
-            'email'         => 'nullable|email|max:100|unique:students,email',
-            'department_id' => 'required|exists:departments,department_id',
-            'academic_year' => 'required|in:1,2,3,4',
-            'photo'         => 'nullable|image|mimes:jpeg,png|max:2048', 
-            'status'        => 'required|in:active,suspended,graduated',
-        ]);
-
+        $validated = $request->validated();
+        
         // Default status to active if not provided
         $validated['status'] = $validated['status'] ?? 'active';
 
@@ -82,20 +73,9 @@ class StudentController extends Controller
         return view('students.edit', compact('student', 'departments'));
     }
 
-    public function update(Request $request, Student $student)
+    public function update(UpdateStudentRequest $request, Student $student)
     {
-        $validated = $request->validate([
-            'full_name'     => 'required|string|min:3|max:100',
-            'university_id' => 'required|string|unique:students,university_id,' . $student->student_id . ',student_id',
-            'national_id'   => 'required|string|digits:11|unique:students,national_id,' . $student->student_id . ',student_id',
-            'birth_date'    => 'required|date|before_or_equal:' . now()->subYears(17)->format('Y-m-d'),
-            'phone'         => 'required|string|max:15',
-            'email'         => 'nullable|email|max:100|unique:students,email,' . $student->student_id . ',student_id',
-            'department_id' => 'required|exists:departments,department_id',
-            'academic_year' => 'required|in:1,2,3,4',
-            'photo'         => 'nullable|image|mimes:jpeg,png|max:2048', 
-            'status'        => 'required|in:active,suspended,graduated',
-        ]);
+        $validated = $request->validated();
 
         $student->update($validated);
 
