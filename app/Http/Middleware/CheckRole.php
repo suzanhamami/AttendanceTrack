@@ -11,9 +11,9 @@ class CheckRole
 {
     public function handle(Request $request, Closure $next, ...$roles): Response
     {
-        if (!Auth::check()) {
-            return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
-        }
+if (!Auth::check() || !$request->session()->has('user_id')) {
+    return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
+}
 
         $user = Auth::user();
 

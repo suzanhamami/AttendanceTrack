@@ -27,12 +27,12 @@ class AuthController extends Controller
         'password' => $credentials['password'],
         'status'   => 'active',
     ])) {
-        // Regenerate session ID to prevent Session Fixation
         $request->session()->regenerate();
 
-        // Store additional user data in the session
-        session(['user_role' => Auth::user()->role->role_name ?? null]);
-
+session([
+    'user_id'   => Auth::id(),
+    'user_role' => Auth::user()->role->role_name ?? 'User',
+]);
         return redirect()->intended(route('courses.index'));
     }
 
