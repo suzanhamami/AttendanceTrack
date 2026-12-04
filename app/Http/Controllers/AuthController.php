@@ -31,7 +31,10 @@ class AuthController extends Controller
             $request->session()->regenerate();
 
             // Store additional user data in the session
-            session(['user_role' => Auth::user()->role->role_name ?? null]);
+            session([
+                'user_id'   => Auth::id(),
+                'user_role' => Auth::user()->role->role_name ?? 'User',
+            ]);
 
             return redirect()->intended(route('students.index'));
         }
