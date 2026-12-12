@@ -4,15 +4,18 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Exam;
 use App\Models\Section;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Validation for creating AND updating an exam (spec section "Validations - Block 5").
+ * Form Request (chapter 6): validation for ADDING a new exam (spec section "Validations - Block 5").
+ * UpdateExamRequest extends this class and adds the rules that only apply when editing.
+ *
+ * Created with: php artisan make:request StoreExamRequest
+ * Used in:      ExamController@store(StoreExamRequest $request)
  */
-class ExamRequest extends FormRequest
+class StoreExamRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -43,6 +46,7 @@ class ExamRequest extends FormRequest
         ];
     }
 
+    /** Custom error messages, shown under each field with @error('field'). */
     public function messages(): array
     {
         return [
@@ -52,44 +56,32 @@ class ExamRequest extends FormRequest
             'exam_date.date_format' => 'The exam date must be a valid date (YYYY-MM-DD).',
             'exam_time.required'    => 'The exam time is required.',
             'exam_time.date_format' => 'The exam time must be a valid time (HH:MM).',
+            'duration.required'     => 'The duration is required.',
             'duration.integer'      => 'The duration must be a whole number of minutes.',
             'duration.min'          => 'The duration must be a positive number of minutes.',
+            'max_grade.required'    => 'The maximum grade is required.',
             'max_grade.between'     => 'The maximum grade must be between 10 and 100.',
+            'min_grade.required'    => 'The minimum grade is required.',
             'min_grade.min'         => 'The minimum grade must be a positive number.',
             'min_grade.lt'          => 'The minimum grade must be less than the maximum grade.',
+            'section_id.required'   => 'Please choose the section.',
             'section_id.exists'     => 'The selected section does not exist.',
+            'course_id.required'    => 'Please choose the course.',
             'course_id.exists'      => 'The selected course does not exist.',
             'room.required'         => 'The room is required.',
+            'room.max'              => 'The room may not be longer than 50 characters.',
         ];
     }
 
-    /** Cross-field and cross-table business rules. */
+    /** Extra rule that needs two fields and another table: the section must belong to the course. */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $v) {
-            // 1. The exam's section must belong to the exam's course.
             if (! $v->errors()->hasAny(['section_id', 'course_id'])) {
                 $section = Section::find($this->input('section_id'));
 
                 if ($section && (int) $section->course_id !== (int) $this->input('course_id')) {
                     $v->errors()->add('section_id', 'The selected section does not belong to the selected course.');
-                }
-            }
-
-            // 2. When grades are already recorded, keep them consistent.
-            $exam = $this->route('exam');
-
-            if ($exam instanceof Exam && $exam->grades()->exists()) {
-                if ((int) $this->input('section_id') !== (int) $exam->section_id
-                    || (int) $this->input('course_id') !== (int) $exam->course_id) {
-                    $v->errors()->add('section_id', 'The section / course cannot be changed because grades are already recorded for this exam.');
-                }
-
-                $highest = (float) $exam->grades()->max('grade');
-
-                if (! $v->errors()->has('max_grade') && is_numeric($this->input('max_grade'))
-                    && (float) $this->input('max_grade') < $highest) {
-                    $v->errors()->add('max_grade', "The maximum grade cannot be lower than the highest recorded grade ($highest).");
                 }
             }
         });

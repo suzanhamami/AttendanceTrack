@@ -15,6 +15,7 @@ use App\Models\Semester;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\ExamSeeder;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +103,20 @@ class ExamModuleTest extends TestCase
     }
 
     /* ------------------------------------------------------------------ helpers */
+
+    /**
+     * Log a user in for a test the same way AuthController@login does: besides the authenticated
+     * user, CheckRole requires the user_id (and user_role) stored in the session.
+     */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        parent::actingAs($user, $guard);
+
+        return $this->withSession([
+            'user_id'   => $user->getAuthIdentifier(),
+            'user_role' => $user->role->role_name ?? 'User',
+        ]);
+    }
 
     private function makeUser(string $username, Role $role, Department $department): User
     {
@@ -196,6 +211,73 @@ class ExamModuleTest extends TestCase
         $this->actingAs($this->manager)->get(route('exams.dashboard'))->assertOk()
             ->assertSee('Manage Exam Types')->assertSee('Issue Results')
             ->assertSee('Upcoming Exams')->assertDontSee('No upcoming exams.');
+    }
+
+    /* ------------------------------- sessions and validation (chapter 6 homework) */
+
+    public function test_login_stores_the_user_id_and_role_in_the_session(): void
+    {
+        $this->post('/login', ['username' => $this->manager->username, 'password' => '12345678'])
+            ->assertRedirect(route('exams.dashboard'))
+            ->assertSessionHas('user_id', $this->manager->user_id)
+            ->assertSessionHas('user_role', 'manager');
+
+        // The navbar badge reads the role back from the session.
+        $this->get(route('exams.dashboard'))->assertOk()->assertSee('manager');
+    }
+
+    public function test_wrong_login_shows_the_error_under_the_field_and_keeps_the_username(): void
+    {
+        $this->from('/login')->post('/login', ['username' => $this->manager->username, 'password' => 'wrong-pass'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('username')
+            ->assertSessionMissing('user_id');
+
+        $this->get('/login')
+            ->assertSee('Invalid credentials or inactive account.')
+            ->assertSee('value="' . $this->manager->username . '"', false);
+    }
+
+    public function test_logout_clears_the_session_and_flashes_a_message(): void
+    {
+        $this->post('/login', ['username' => $this->employee->username, 'password' => '12345678']);
+
+        $this->post('/logout')
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('success', 'Logged out successfully.')
+            ->assertSessionMissing('user_id')
+            ->assertSessionMissing('user_role');
+
+        $this->assertGuest();
+
+        // Flash data lives for exactly one request: shown on the login page, then gone.
+        $this->get('/login')->assertSee('Logged out successfully.');
+        $this->get('/login')->assertDontSee('Logged out successfully.');
+
+        $this->get('/exams')->assertRedirect(route('login'));
+    }
+
+    public function test_a_user_without_user_id_in_the_session_is_sent_back_to_login(): void
+    {
+        // Authenticated, but without the session data that AuthController@login stores.
+        parent::actingAs($this->employee);
+
+        $this->get('/exams')->assertRedirect(route('login'));
+    }
+
+    public function test_store_request_errors_are_shown_under_the_fields_with_the_old_values(): void
+    {
+        $this->actingAs($this->employee)
+            ->from('/exams/create')
+            ->post('/exams', $this->validExamData(['max_grade' => 5, 'room' => 'Hall B']))
+            ->assertRedirect('/exams/create')
+            ->assertSessionHasErrors(['max_grade' => 'The maximum grade must be between 10 and 100.']);
+
+        $this->get('/exams/create')
+            ->assertSee('The maximum grade must be between 10 and 100.')
+            ->assertSee('value="Hall B"', false);
+
+        $this->assertDatabaseCount('exams', 0);
     }
 
     /* ----------------------------------------------------------- create / update */

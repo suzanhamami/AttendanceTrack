@@ -11,7 +11,8 @@ class CheckRole
 {
     public function handle(Request $request, Closure $next, ...$roles): Response
     {
-        if (!Auth::check()) {
+        // The user must be logged in AND have the user_id stored in the session at login time.
+        if (!Auth::check() || !$request->session()->has('user_id')) {
             return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
         }
 

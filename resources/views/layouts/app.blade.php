@@ -31,7 +31,8 @@
 
             <div class="d-flex align-items-center text-white">
                 <span class="badge bg-light text-primary me-2 text-uppercase">
-                    {{ Auth::user()->role->role_name ?? 'User' }}
+                    {{-- Read back from the session (stored at login) --}}
+                    {{ session('user_role', Auth::user()->role->role_name ?? 'User') }}
                 </span>
                 <span class="me-3">{{ Auth::user()->full_name }}</span>
                 <form action="{{ route('logout') }}" method="POST" class="m-0">

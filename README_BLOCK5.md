@@ -5,6 +5,17 @@ Users of this block land on the Block 5 dashboard (`/exams/dashboard`) after log
 Branch: `exam-management` only. This branch is Block 5-only: the student CRUD (StudentController, student views and
 routes) is NOT copied here; only what Block 5 needs from the other modules is.
 
+## Homework 2 - Sessions & Validation (chapter 6), branch `exam-management-hw2`
+Same session/validation idea the other modules added (student-management, course-management), applied to Block 5:
+- Sessions in the database: `SESSION_DRIVER=database` (`sessions` table from `2026_11_05_144809_create_sessions_table.php`).
+- `AuthController@login`: `regenerate()` (Session Fixation) + stores `user_id` and `user_role` in the session.
+- `AuthController@logout`: `invalidate()` + `regenerateToken()`, then flash message "Logged out successfully." on the login page.
+- `CheckRole`: also requires `user_id` in the session. The navbar role badge reads `session('user_role')`.
+- Login page: flash message + `@error` under each field, `old('username')`.
+- Form Requests: `ExamRequest` split into `StoreExamRequest` (add) and `UpdateExamRequest` (edit; extends Store and adds
+  the "grades already recorded" rules). `GradeBatchRequest` and `ExamTypeRequest` are unchanged.
+- Tests: `actingAs()` in `ExamModuleTest` also puts `user_id`/`user_role` in the session; 5 new session/validation tests.
+
 ## Safety rules for this module
 - Your real `.env` and your real database are never edited or used for Block 5 testing.
 - Never run `migrate`, `migrate:fresh` or `db:seed` without `--env=testing` (manual runs) or the test configuration (tests).

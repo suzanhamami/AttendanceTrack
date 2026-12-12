@@ -5,7 +5,8 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesUserRole;
-use App\Http\Requests\ExamRequest;
+use App\Http\Requests\StoreExamRequest;
+use App\Http\Requests\UpdateExamRequest;
 use App\Models\Course;
 use App\Models\Exam;
 use App\Models\ExamType;
@@ -59,7 +60,7 @@ class ExamController extends Controller
         return view('exams.create', $this->formData() + ['isManager' => $this->isManager()]);
     }
 
-    public function store(ExamRequest $request)
+    public function store(StoreExamRequest $request)
     {
         $exam = Exam::create($request->validated());
 
@@ -108,7 +109,7 @@ class ExamController extends Controller
         ]);
     }
 
-    public function update(ExamRequest $request, Exam $exam)
+    public function update(UpdateExamRequest $request, Exam $exam)
     {
         $exam->update($request->validated());
 
