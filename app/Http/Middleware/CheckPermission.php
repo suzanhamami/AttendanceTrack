@@ -19,7 +19,11 @@ class CheckPermission
 {
     public function handle(Request $request, Closure $next, ...$permissions): Response
     {
-        if (!Auth::check()) {
+        // The user must be logged in AND have the user_id stored in the session at login time.
+        if (!Auth::check() || !$request->session()->has('user_id')) {
+            if (Auth::check()) {
+                Auth::logout();
+            }
             return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
         }
 

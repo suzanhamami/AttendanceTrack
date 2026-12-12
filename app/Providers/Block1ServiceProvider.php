@@ -35,12 +35,13 @@ class Block1ServiceProvider extends ServiceProvider
         });
 
         // 2a. Spec: "store the user id, department and role in the session" after login.
+        //     Same keys as the team's AuthController (chapter 6): read back with session('user_role') ...
         Event::listen(Login::class, function (Login $event) {
             if (app()->bound('session.store') && request()->hasSession()) {
                 request()->session()->put([
                     'user_id'       => $event->user->user_id,
                     'department_id' => $event->user->department_id,
-                    'role'          => $event->user->role?->role_name,
+                    'user_role'     => $event->user->role->role_name ?? 'User',
                 ]);
             }
         });

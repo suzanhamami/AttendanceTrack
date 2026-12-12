@@ -4,7 +4,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\RoleRequest;
+use App\Http\Requests\StoreRoleRequest;
+use App\Http\Requests\UpdateRoleRequest;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -31,7 +32,7 @@ class RoleController extends Controller
         ]);
     }
 
-    public function store(RoleRequest $request)
+    public function store(StoreRoleRequest $request)
     {
         DB::transaction(function () use ($request) {
             $role = Role::create($request->only('role_name', 'description'));
@@ -52,7 +53,7 @@ class RoleController extends Controller
         ]);
     }
 
-    public function update(RoleRequest $request, Role $role)
+    public function update(UpdateRoleRequest $request, Role $role)
     {
         $permissions = $request->input('permissions', []);
 

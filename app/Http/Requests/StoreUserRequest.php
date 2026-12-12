@@ -14,15 +14,19 @@ use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\Rules\Password;
 
 /**
- * Server-side validation for adding and editing a user (spec: Validations - Block 1 + general rules).
- * The same rules are mirrored in the form with HTML5 attributes + JavaScript.
+ * Form Request for ADDING a user (chapter 6: "Form Request Classes").
+ * Server-side validation of the spec (Validations - Block 1 + general rules); the same rules are
+ * mirrored in the form with HTML5 attributes + JavaScript.
+ * On failure Laravel redirects back with the errors and the old input flashed in the session,
+ * shown in the form with @error('field') and old('field').
+ * UpdateUserRequest (edit form) extends this class and changes only what differs.
  */
-class UserRequest extends FormRequest
+class StoreUserRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Route middleware already checks users.create / users.edit; this is the controller-level check.
-        return Access::has($this->user(), $this->isMethod('post') ? 'users.create' : 'users.edit');
+        // Route middleware already checks users.create; this is the controller-level check.
+        return Access::has($this->user(), 'users.create');
     }
 
     /** Trim / clean text inputs before validating (sanitization). */
@@ -38,8 +42,7 @@ class UserRequest extends FormRequest
 
     public function rules(): array
     {
-        $user = $this->route('user');           // null when adding
-        $ignoreId = $user?->user_id;
+        $ignoreId = $this->ignoredUserId();     // null when adding, the edited user's id when editing
         $actor = $this->user();
 
         return [
@@ -49,7 +52,7 @@ class UserRequest extends FormRequest
                             Rule::unique('users', 'username')->ignore($ignoreId, 'user_id')],
             'email'     => ['required', 'string', 'email', 'max:100',
                             Rule::unique('users', 'email')->ignore($ignoreId, 'user_id')],
-            'password'  => [$user ? 'nullable' : 'required', 'confirmed', Password::min(8)->letters()->numbers()],
+            'password'  => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
             'phone'     => ['required', 'digits:10'],
             'role_id'   => ['required', 'integer', Rule::exists('roles', 'role_id'),
                             // Only privileged users (admin / manager) may give a privileged role.
@@ -72,6 +75,12 @@ class UserRequest extends FormRequest
             // Status (active / inactive) is set by the manager only; for others the field is ignored.
             'status'        => Access::has($actor, 'users.status') ? ['required', Rule::in(['active', 'inactive'])] : ['exclude'],
         ];
+    }
+
+    /** The user to ignore in the unique checks (none when adding a new user). */
+    protected function ignoredUserId(): ?int
+    {
+        return null;
     }
 
     public function messages(): array

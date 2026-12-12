@@ -24,6 +24,19 @@ php artisan test --configuration=phpunit.block1-mysql.xml
 - Permissions: table `permissions` (`permission_name` UNIQUE, stored as `<role>:<permission>`,
   e.g. `employee:users.view`), managed on the Roles & Permissions page.
 
+## Chapter 6 homework: sessions and validation
+- Sessions are stored in the database (`sessions` table, `SESSION_DRIVER=database`).
+- Login regenerates the session ID (Session Fixation) and stores `user_id`, `user_role` and `department_id`
+  (same keys as the team's `AuthController`); the navbar role badge reads `session('user_role')`.
+- Logout invalidates the session, regenerates the CSRF token and flashes "Logged out successfully.",
+  shown once on the login page (`auth/login.blade.php` is the same file as the exam-management copy).
+- `CheckPermission` also requires `user_id` in the session, like the team's `CheckRole`.
+- Form Requests: `StoreUserRequest` (add) / `UpdateUserRequest` (edit, extends Store: password optional,
+  the user's own username / email allowed), `StoreRoleRequest` / `UpdateRoleRequest`. The forms show the
+  errors with `@error` and keep the input with `old()`.
+- Tests: `actingAs()` in the Block 1 tests also writes the session data; section F of
+  `Block1RequirementsTest` covers the homework.
+
 ## users table = spec table 1 (migration `2026_11_05_150000_apply_spec_constraints_to_users_table`)
 `phone`, `department_id`, `birth_date` are **NOT NULL**, `CHECK (age >= 18)`, `created_at DEFAULT CURRENT_TIMESTAMP`,
 and deleting a role / department that still has users is refused (RESTRICT).

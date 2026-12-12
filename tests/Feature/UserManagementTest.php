@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\UserManagementSeeder;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,22 @@ class UserManagementTest extends TestCase
     {
         parent::setUp();
         $this->seed(UserManagementSeeder::class);
+    }
+
+    /**
+     * Chapter 6: the login stores user_id / user_role in the session, and the Block 1 pages
+     * (CheckPermission) require the user_id there. actingAs() logs in without the login form,
+     * so it writes the same session data the login writes.
+     */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        parent::actingAs($user, $guard);
+
+        return $this->withSession([
+            'user_id'       => $user->getAuthIdentifier(),
+            'department_id' => $user->department_id,
+            'user_role'     => $user->role->role_name ?? 'User',
+        ]);
     }
 
     private function user(string $username): User
@@ -51,7 +68,7 @@ class UserManagementTest extends TestCase
     {
         $this->post('/login', ['username' => 'manager', 'password' => '12345678'])
             ->assertRedirect()
-            ->assertSessionHas('role', 'manager');
+            ->assertSessionHas('user_role', 'manager');
         $this->assertAuthenticated();
         // Block 1 alone: the fallback login lands on the Block 1 dashboard
         if (str_contains((string) app('router')->getRoutes()->getByName('login.post')?->getActionName(), 'Block1LoginController')) {

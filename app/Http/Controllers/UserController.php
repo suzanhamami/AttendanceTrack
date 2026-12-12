@@ -4,7 +4,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\UserRequest;
+use App\Http\Requests\StoreUserRequest;
+use App\Http\Requests\UpdateUserRequest;
 use App\Models\Department;
 use App\Models\Role;
 use App\Models\User;
@@ -77,7 +78,7 @@ class UserController extends Controller
         return view('users.create', $this->formData());
     }
 
-    public function store(UserRequest $request)
+    public function store(StoreUserRequest $request)
     {
         $data = $request->safe()->except(['photo', 'password', 'password_confirmation']);
         $data['password'] = Hash::make($request->input('password'));    // bcrypt
@@ -117,7 +118,7 @@ class UserController extends Controller
         return view('users.edit', $this->formData() + ['user' => $user]);
     }
 
-    public function update(UserRequest $request, User $user)
+    public function update(UpdateUserRequest $request, User $user)
     {
         $this->authorizeTarget($user);
 

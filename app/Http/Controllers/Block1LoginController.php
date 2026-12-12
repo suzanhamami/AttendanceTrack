@@ -31,6 +31,8 @@ class Block1LoginController extends Controller
             return back()->withErrors(['username' => 'Invalid credentials.'])->onlyInput('username');
         }
 
+        // Regenerate the session ID to prevent Session Fixation.
+        // (user_id, user_role and department_id are stored in the session by Block1ServiceProvider.)
         $request->session()->regenerate();
 
         return redirect()->intended(route('users.dashboard'));
@@ -39,9 +41,12 @@ class Block1LoginController extends Controller
     public function logout(Request $request)
     {
         Auth::logout();
+
+        // Delete all session data, then create a new session ID and a new CSRF token.
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        // Flash data: shown once on the login page after the redirect.
+        return redirect()->route('login')->with('success', 'Logged out successfully.');
     }
 }

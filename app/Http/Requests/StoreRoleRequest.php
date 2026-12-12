@@ -8,8 +8,11 @@ use App\Support\Block1\Access;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Validation for adding / editing a role and its permissions. */
-class RoleRequest extends FormRequest
+/**
+ * Form Request for ADDING a role and its permissions (chapter 6: "Form Request Classes").
+ * UpdateRoleRequest (edit form) extends this class: the role's own name is then allowed.
+ */
+class StoreRoleRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -26,15 +29,19 @@ class RoleRequest extends FormRequest
 
     public function rules(): array
     {
-        $role = $this->route('role');
-
         return [
             'role_name'     => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z_]+$/',
-                                Rule::unique('roles', 'role_name')->ignore($role?->role_id, 'role_id')],
+                                Rule::unique('roles', 'role_name')->ignore($this->ignoredRoleId(), 'role_id')],
             'description'   => ['nullable', 'string', 'max:255'],
             'permissions'   => ['nullable', 'array'],
             'permissions.*' => ['string', Rule::in(Access::catalog())],
         ];
+    }
+
+    /** The role to ignore in the unique check (none when adding a new role). */
+    protected function ignoredRoleId(): ?int
+    {
+        return null;
     }
 
     public function messages(): array

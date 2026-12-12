@@ -1,7 +1,7 @@
 {{-- Block 1 - Users, Roles and Permissions Management | Student name / number: ________ --}}
 {{--
     Shared add / edit form. Expects $roles, $departments and optional $user (edit mode).
-    Client-side validation: HTML5 attributes + the script below. The same rules run on the server (UserRequest).
+    Client-side validation: HTML5 attributes + the script below. The same rules run on the server (StoreUserRequest / UpdateUserRequest).
 --}}
 @php($editing = isset($user))
 @php($maxBirth = now()->subYears(18)->toDateString())

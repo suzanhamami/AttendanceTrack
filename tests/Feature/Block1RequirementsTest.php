@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\UserManagementSeeder;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,7 @@ use Tests\TestCase;
  *   C. Block 1 functions (add, search, edit, details, status, delete, roles)
  *   D. Block 1 validations
  *   E. Data protection (hashing, XSS, SQL injection, CSRF, uploaded files)
+ *   F. Chapter 6 homework: sessions, flash data, Store / Update Form Requests, @error and old()
  * (UserManagementTest covers the permission edge cases.)
  */
 class Block1RequirementsTest extends TestCase
@@ -30,6 +32,22 @@ class Block1RequirementsTest extends TestCase
     {
         parent::setUp();
         $this->seed(UserManagementSeeder::class);
+    }
+
+    /**
+     * Chapter 6: the login stores user_id / user_role in the session, and the Block 1 pages
+     * (CheckPermission) require the user_id there. actingAs() logs in without the login form,
+     * so it writes the same session data the login writes.
+     */
+    public function actingAs(Authenticatable $user, $guard = null)
+    {
+        parent::actingAs($user, $guard);
+
+        return $this->withSession([
+            'user_id'       => $user->getAuthIdentifier(),
+            'department_id' => $user->department_id,
+            'user_role'     => $user->role->role_name ?? 'User',
+        ]);
     }
 
     private function user(string $username): User
@@ -98,7 +116,7 @@ class Block1RequirementsTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('user_id', $manager->user_id)
             ->assertSessionHas('department_id', $manager->department_id)
-            ->assertSessionHas('role', 'manager');
+            ->assertSessionHas('user_role', 'manager');
     }
 
     public function test_A4_session_expires_after_30_minutes_of_inactivity(): void
@@ -591,5 +609,98 @@ class Block1RequirementsTest extends TestCase
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
 
         app(\App\Http\Controllers\UserController::class)->destroy(request(), $this->user('sara_ali'));
+    }
+
+    /* =====================================================================
+     | F. Chapter 6 homework: sessions and validation (المحور السادس)
+     * ===================================================================== */
+
+    public function test_F1_login_regenerates_the_session_id_and_stores_user_id_and_user_role(): void
+    {
+        $this->get('/login');
+        $before = session()->getId();
+
+        $this->post('/login', ['username' => 'employee', 'password' => '12345678'])
+            ->assertRedirect()
+            ->assertSessionHas('user_id', $this->user('employee')->user_id)
+            ->assertSessionHas('user_role', 'employee');
+
+        $this->assertNotSame($before, session()->getId());     // Session Fixation protection
+    }
+
+    public function test_F2_logout_clears_the_session_and_flashes_a_message_on_the_login_page(): void
+    {
+        $this->post('/login', ['username' => 'manager', 'password' => '12345678']);
+
+        $this->post('/logout')
+            ->assertRedirect('/login')
+            ->assertSessionHas('success', 'Logged out successfully.')
+            ->assertSessionMissing('user_id')
+            ->assertSessionMissing('user_role');
+        $this->assertGuest();
+
+        // Flash data: shown once on the next page, then gone.
+        $this->get('/login')->assertSee('Logged out successfully.');
+        $this->get('/login')->assertDontSee('Logged out successfully.');
+    }
+
+    public function test_F3_block1_pages_need_the_user_id_in_the_session(): void
+    {
+        // Logged in, but without the session data written at login time.
+        parent::actingAs($this->user('manager'));
+
+        $this->get('/users')->assertRedirect('/login')->assertSessionHasErrors('username');
+        $this->assertGuest();
+    }
+
+    public function test_F4_login_errors_are_shown_under_each_field(): void
+    {
+        $this->from('/login')->followingRedirects()
+            ->post('/login', ['username' => 'manager', 'password' => 'wrong-pass'])
+            ->assertSee('The password is incorrect.')
+            ->assertSee('value="manager"', false);              // old('username')
+    }
+
+    public function test_F5_add_form_shows_errors_and_keeps_the_old_input(): void
+    {
+        $this->actingAs($this->user('employee'))
+            ->from('/users/create')->followingRedirects()
+            ->post('/users', $this->newUserData(['full_name' => 'Maya Khalil', 'phone' => '123']))
+            ->assertSee('The phone number must be exactly 10 digits.')      // @error('phone')
+            ->assertSee('value="Maya Khalil"', false);                      // old('full_name')
+    }
+
+    public function test_F6_store_and_update_user_requests(): void
+    {
+        $employee = $this->user('employee');
+
+        // StoreUserRequest: the password is required when adding.
+        $this->actingAs($employee)->post('/users', $this->newUserData(['password' => '', 'password_confirmation' => '']))
+            ->assertSessionHasErrors('password');
+
+        // UpdateUserRequest: the password is optional and the user keeps his own username / email.
+        $sara = $this->user('sara_ali');
+        $this->actingAs($employee)->put("/users/{$sara->user_id}", $this->newUserData([
+            'username' => $sara->username, 'email' => $sara->email, 'password' => '', 'password_confirmation' => '',
+        ]))->assertSessionHasNoErrors();
+
+        // ... but cannot take the username of another user.
+        $this->actingAs($employee)->put("/users/{$sara->user_id}", $this->newUserData(['username' => 'manager']))
+            ->assertSessionHasErrors('username');
+    }
+
+    public function test_F7_store_and_update_role_requests(): void
+    {
+        $manager = $this->user('manager');
+        $instructor = Role::where('role_name', 'instructor')->first();
+
+        // StoreRoleRequest: a new role cannot reuse an existing name.
+        $this->actingAs($manager)->post('/roles', ['role_name' => 'instructor'])->assertSessionHasErrors('role_name');
+
+        // UpdateRoleRequest: the edited role keeps its own name.
+        $this->actingAs($manager)->put("/roles/{$instructor->role_id}", [
+            'role_name' => 'instructor', 'description' => 'Teaches the courses',
+        ])->assertSessionHasNoErrors()->assertRedirect('/roles');
+        $this->assertSame('Teaches the courses', $instructor->fresh()->description);
     }
 }

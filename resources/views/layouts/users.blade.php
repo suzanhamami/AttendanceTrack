@@ -56,7 +56,7 @@
             </ul>
 
             <div class="d-flex align-items-center text-white flex-wrap gap-2 py-2 py-lg-0">
-                <span class="badge bg-light text-primary text-uppercase">{{ auth()->user()->role->role_name ?? 'User' }}</span>
+                <span class="badge bg-light text-primary text-uppercase">{{ session('user_role', 'User') }}</span>
                 <span>{{ auth()->user()->full_name }}</span>
                 <form action="{{ route('logout') }}" method="POST" class="m-0">
                     @csrf
