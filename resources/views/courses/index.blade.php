@@ -6,15 +6,37 @@
         <h5 class="mb-0 fw-bold text-primary">
             <i class="bi bi-book-half me-1"></i> Courses Management
         </h5>
-        <a href="{{ route('courses.create') }}" class="btn btn-primary btn-sm">
-            <i class="bi bi-plus-lg me-1"></i> Add New Course
-        </a>
+        <div>
+            @if(Auth::check() && (optional(Auth::user()->role)->role_name === 'manager' || Auth::user()->role_id == 1))
+                <a href="{{ route('courses.trash') }}" class="btn btn-outline-danger btn-sm me-1">
+                    <i class="bi bi-trash me-1"></i> Trash
+                </a>
+            @endif
+            <a href="{{ route('courses.create') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i> Add New Course
+            </a>
+        </div>
     </div>
+
+    <!-- Course Statistics by Academic Year (Query Builder) -->
+    @if($countsByYear->count())
+        <div class="card-body py-2 bg-white border-bottom small">
+            <strong class="me-2 text-muted">Courses by Year:</strong>
+            @foreach($countsByYear as $stat)
+                <span class="badge bg-primary-subtle text-primary me-1">
+                    {{ $stat->academic_year }}: {{ $stat->total }}
+                </span>
+            @endforeach
+        </div>
+    @endif
 
     <!-- Filter Bar -->
     <div class="card-body bg-light border-bottom">
         <form method="GET" action="{{ route('courses.index') }}" class="row g-2">
-            <div class="col-md-4">
+            <div class="col-md-3">
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="Search course name..." value="{{ request('search') }}">
+            </div>
+            <div class="col-md-3">
                 <select name="department_id" class="form-select form-select-sm">
                     <option value="">-- All Departments --</option>
                     @foreach($departments as $dept)
@@ -24,7 +46,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <select name="semester_id" class="form-select form-select-sm">
                     <option value="">-- All Semesters --</option>
                     @foreach($semesters as $sem)
@@ -34,8 +56,8 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3">
-                <input type="text" name="academic_year" class="form-control form-control-sm" placeholder="Academic Year (e.g. 2026-2027)" value="{{ request('academic_year') }}">
+            <div class="col-md-2">
+                <input type="text" name="academic_year" class="form-control form-control-sm" placeholder="Year (e.g. 2026-2027)" value="{{ request('academic_year') }}">
             </div>
             <div class="col-md-2">
                 <button type="submit" class="btn btn-secondary btn-sm w-100">Filter</button>
@@ -64,7 +86,7 @@
                         <tr>
                             <td class="fw-bold">{{ $course->course_code }}</td>
                             <td>{{ $course->course_name }}</td>
-                            
+
                             <!-- Prerequisite Visual Badge -->
                             <td>
                                 @if($course->prerequisite)

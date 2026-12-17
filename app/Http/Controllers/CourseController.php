@@ -7,51 +7,50 @@ use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Http\Request;  
 use App\Http\Requests\StoreCourseRequest;
-use App\Http\Requests\UpdateCourseRequest;                                                           /**
- * Project: AttendanceTrack - Module 2 (Course Management)
- * Student Name: [Louay Arnaba Khordaji]
- * Student ID: [202310241]
- * Course: Web Programming 2 (WP2) - Dr. Abdo Khoury
- */
+use App\Http\Requests\UpdateCourseRequest; 
+use Illuminate\Support\Facades\DB;                                                          
+ 
 
 class CourseController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Course::with(['department', 'instructor', 'semester', 'prerequisite']);
+       // Multi-filter search using chained Local Scopes + Pagination
+    $courses = Course::with(['department', 'instructor', 'semester', 'prerequisite'])
+        ->search($request->search)
+        ->ofDepartment($request->department_id)
+        ->ofSemester($request->semester_id)
+        ->ofYear($request->academic_year)
+        ->paginate(10);
 
-        if ($request->filled('department_id')) {
-            $query->where('department_id', $request->department_id);
-        }
-        if ($request->filled('semester_id')) {
-            $query->where('semester_id', $request->semester_id);
-        }
-        if ($request->filled('academic_year')) {
-            $query->where('academic_year', 'like', '%' . $request->academic_year . '%');
-        }
+    // Query Builder: count courses per academic year (PDF Page 8)
+    $countsByYear = DB::table('courses')
+        ->whereNull('deleted_at')
+        ->select('academic_year', DB::raw('count(*) as total'))
+        ->groupBy('academic_year')
+        ->get();
 
-        $courses = $query->paginate(10);
-        $departments = Department::all();
-        $semesters = Semester::all();
+    $departments = Department::all();
+    $semesters = Semester::all();
 
-        return view('courses.index', compact('courses', 'departments', 'semesters'));
+    return view('courses.index', compact('courses', 'departments', 'semesters', 'countsByYear'));
     }
 
    public function create()
     {
         $departments = Department::all();
-        $semesters = Semester::all();
-        $instructors = User::where('status', 'active')->get();
-        $prerequisites = Course::where('status', 'active')->get();
+    $semesters = Semester::all();
+    $instructors = User::where('status', 'active')->get();
+    $prerequisites = Course::active()->get(); // Using scopeActive()
 
-        return view('courses.create', compact('departments', 'semesters', 'instructors', 'prerequisites'));
+    return view('courses.create', compact('departments', 'semesters', 'instructors', 'prerequisites'));
     }
 
   public function store(StoreCourseRequest $request)
 {
-    $validated = $request->validated();
-    $validated['status'] = 'active';
+   $validated = $request->validated();
 
+    // Default status and trimming are handled automatically by Model Events in Course::booted()
     Course::create($validated);
 
     return redirect()
@@ -69,8 +68,7 @@ class CourseController extends Controller
         $departments = Department::all();
         $semesters = Semester::all();
         $instructors = User::where('status', 'active')->get();
-        $prerequisites = Course::where('course_id', '!=', $course->course_id)->where('status', 'active')->get();
-
+        $prerequisites = Course::where('course_id', '!=', $course->course_id)->active()->get();
         return view('courses.edit', compact('course', 'departments', 'semesters', 'instructors', 'prerequisites'));
     }
 
@@ -109,4 +107,34 @@ class CourseController extends Controller
         $course->delete();
         return redirect()->route('courses.index')->with('success', 'Course deleted successfully.');
     }
+    public function trash()
+{
+    $courses = Course::onlyTrashed()
+        ->with(['department', 'instructor', 'semester'])
+        ->paginate(10);
+
+    return view('courses.trash', compact('courses'));
+}
+
+// Restore a soft-deleted course
+public function restore($id)
+{
+    $course = Course::onlyTrashed()->findOrFail($id);
+    $course->restore();
+
+    return redirect()
+        ->route('courses.trash')
+        ->with('success', 'Course restored successfully.');
+}
+
+// Permanently delete a soft-deleted course
+public function forceDelete($id)
+{
+    $course = Course::onlyTrashed()->findOrFail($id);
+    $course->forceDelete();
+
+    return redirect()
+        ->route('courses.trash')
+        ->with('success', 'Course permanently deleted.');
+}
 }

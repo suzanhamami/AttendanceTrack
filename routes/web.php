@@ -2,7 +2,6 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\DummyCourseController;
 use App\Http\Controllers\CourseController;
 
 // Public Authentication Routes
@@ -16,19 +15,6 @@ Route::get('/', function () {
 
 // Authenticated Routes
 Route::middleware(['auth'])->group(function () {
-
-    // -------------------------------------------------------------
-    // MODULE 2: PHASE 1 - DUMMY STATIC DATA
-    // -------------------------------------------------------------
-    Route::prefix('dummy/courses')->name('dummy.courses.')->group(function () {
-        Route::get('/', [DummyCourseController::class, 'index'])->name('index');
-        Route::get('/create', [DummyCourseController::class, 'create'])->name('create');
-        Route::post('/', [DummyCourseController::class, 'store'])->name('store');
-        Route::get('/{id}', [DummyCourseController::class, 'show'])->name('show');
-        Route::get('/{id}/edit', [DummyCourseController::class, 'edit'])->name('edit');
-        Route::put('/{id}', [DummyCourseController::class, 'update'])->name('update');
-        Route::delete('/{id}', [DummyCourseController::class, 'destroy'])->name('destroy');
-    });
 
     // -------------------------------------------------------------
     // MODULE 2: PHASE 2 - DATABASE-BACKED CRUD
@@ -47,5 +33,12 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['role:manager'])->prefix('courses')->name('courses.')->group(function () {
         Route::patch('/{course:course_id}/toggle-status', [CourseController::class, 'toggleStatus'])->name('toggle-status');
         Route::delete('/{course:course_id}', [CourseController::class, 'destroy'])->name('destroy');
+    });
+
+    // Soft Deletes (Trash) exclusive to Manager
+    Route::middleware(['role:manager'])->group(function () {
+        Route::get('/courses-trash', [CourseController::class, 'trash'])->name('courses.trash');
+        Route::post('/courses/{id}/restore', [CourseController::class, 'restore'])->name('courses.restore');
+        Route::delete('/courses/{id}/force-delete', [CourseController::class, 'forceDelete'])->name('courses.force-delete');
     });
 });
