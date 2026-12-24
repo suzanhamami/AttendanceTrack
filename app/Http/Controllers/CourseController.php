@@ -13,28 +13,56 @@ use Illuminate\Support\Facades\DB;
 
 class CourseController extends Controller
 {
-    public function index(Request $request)
-    {
-       // Multi-filter search using chained Local Scopes + Pagination
+   public function index(Request $request)
+{
+    // Custom items per page (5, 10, or 20)
+    $perPage = in_array((int) $request->input('per_page', 10), [5, 10, 20])
+        ? (int) $request->input('per_page', 10)
+        : 10;
+
+    // Multi-filter search using chained Local Scopes + Pagination
     $courses = Course::with(['department', 'instructor', 'semester', 'prerequisite'])
         ->search($request->search)
         ->ofDepartment($request->department_id)
         ->ofSemester($request->semester_id)
+        ->ofInstructor($request->instructor_id)
         ->ofYear($request->academic_year)
-        ->paginate(10);
+        ->paginate($perPage);
 
-    // Query Builder: count courses per academic year (PDF Page 8)
+    // If the request comes from jQuery Ajax, return only the table HTML partial
+    if ($request->ajax()) {
+        return view('courses.partials.table', compact('courses'))->render();
+    }
+
+    // Query Builder: count courses per academic year
     $countsByYear = DB::table('courses')
         ->whereNull('deleted_at')
         ->select('academic_year', DB::raw('count(*) as total'))
         ->groupBy('academic_year')
         ->get();
 
+    // Query Builder with JOIN: count courses per department (PDF Page 17)
+    $countsByDepartment = DB::table('courses')
+        ->join('departments', 'courses.department_id', '=', 'departments.department_id')
+        ->whereNull('courses.deleted_at')
+        ->select('departments.department_name as department', DB::raw('count(*) as total'))
+        ->groupBy('departments.department_name')
+        ->get();
+
     $departments = Department::all();
     $semesters = Semester::all();
+    $instructors = User::where('status', 'active')->get();
 
-    return view('courses.index', compact('courses', 'departments', 'semesters', 'countsByYear'));
-    }
+    return view('courses.index', compact(
+        'courses',
+        'departments',
+        'semesters',
+        'instructors',
+        'countsByYear',
+        'countsByDepartment',
+        'perPage'
+    ));
+}
 
    public function create()
     {

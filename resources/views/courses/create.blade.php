@@ -121,3 +121,29 @@
     </div>
 </div>
 @endsection
+@push('scripts')
+<script>
+    document.querySelector('form[action*="courses"]').addEventListener('submit', function (e) {
+        const name = this.querySelector('[name="course_name"]').value.trim();
+        const code = this.querySelector('[name="course_code"]').value.trim();
+        const credits = parseInt(this.querySelector('[name="credit_hours"]').value, 10);
+
+        if (name.length < 3 || name.length > 100) {
+            e.preventDefault();
+            alert('Course name must be between 3 and 100 characters.');
+            return;
+        }
+
+        if (!/^[A-Za-z]{2,5}[0-9]{2,4}$/.test(code)) {
+            e.preventDefault();
+            alert('Course code must follow a valid format like CS101 or SE202.');
+            return;
+        }
+
+        if (isNaN(credits) || credits < 1 || credits > 6) {
+            e.preventDefault();
+            alert('Credit hours must be a number between 1 and 6.');
+        }
+    });
+</script>
+@endpush

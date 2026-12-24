@@ -1,10 +1,13 @@
 @extends('layouts.app')
 
+@section('title', 'Courses Management - AttendanceTrack')
+@section('page-title', 'Courses Management')
+
 @section('content')
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
         <h5 class="mb-0 fw-bold text-primary">
-            <i class="bi bi-book-half me-1"></i> Courses Management
+            <i class="bi bi-book-half me-1"></i> Courses List
         </h5>
         <div>
             @if(Auth::check() && (optional(Auth::user()->role)->role_name === 'manager' || Auth::user()->role_id == 1))
@@ -19,25 +22,52 @@
     </div>
 
     <!-- Course Statistics by Academic Year (Query Builder) -->
-    @if($countsByYear->count())
-        <div class="card-body py-2 bg-white border-bottom small">
-            <strong class="me-2 text-muted">Courses by Year:</strong>
-            @foreach($countsByYear as $stat)
-                <span class="badge bg-primary-subtle text-primary me-1">
-                    {{ $stat->academic_year }}: {{ $stat->total }}
-                </span>
-            @endforeach
+   
+    @if($countsByYear->count() || $countsByDepartment->count())
+        <div class="card-body py-2 bg-white border-bottom small d-flex flex-wrap gap-3 align-items-center justify-content-between">
+            <div class="d-flex flex-wrap gap-3">
+                @if($countsByYear->count())
+                    <div>
+                        <strong class="me-1 text-muted">By Year:</strong>
+                        @foreach($countsByYear as $stat)
+                            <span class="badge bg-primary-subtle text-primary me-1">
+                                {{ $stat->academic_year }}: {{ $stat->total }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+
+                @if($countsByDepartment->count())
+                    <div>
+                        <strong class="me-1 text-muted">By Department:</strong>
+                        @foreach($countsByDepartment as $stat)
+                            <span class="badge bg-success-subtle text-success me-1">
+                                {{ $stat->department }}: {{ $stat->total }}
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+
+            <!-- Items Per Page Selector (Ajax-enabled) -->
+            <div class="d-flex align-items-center gap-2">
+                <label for="perPageSelect" class="text-muted mb-0">Show:</label>
+                <select name="per_page" id="perPageSelect" form="courseFilterForm" class="form-select form-select-sm filter-input" style="width: auto;">
+                    <option value="5" {{ request('per_page', 10) == 5 ? 'selected' : '' }}>5</option>
+                    <option value="10" {{ request('per_page', 10) == 10 ? 'selected' : '' }}>10</option>
+                    <option value="20" {{ request('per_page', 10) == 20 ? 'selected' : '' }}>20</option>
+                </select>
+            </div>
         </div>
     @endif
-
-    <!-- Filter Bar -->
+    <!-- Dynamic Multi-Filter Bar (jQuery Ajax) -->
     <div class="card-body bg-light border-bottom">
-        <form method="GET" action="{{ route('courses.index') }}" class="row g-2">
+        <form id="courseFilterForm" method="GET" action="{{ route('courses.index') }}" class="row g-2">
             <div class="col-md-3">
-                <input type="text" name="search" class="form-control form-control-sm" placeholder="Search course name..." value="{{ request('search') }}">
+                <input type="text" name="search" id="searchInput" class="form-control form-control-sm" placeholder="Search course name..." value="{{ request('search') }}">
             </div>
-            <div class="col-md-3">
-                <select name="department_id" class="form-select form-select-sm">
+            <div class="col-md-2">
+                <select name="department_id" class="form-select form-select-sm filter-input">
                     <option value="">-- All Departments --</option>
                     @foreach($departments as $dept)
                         <option value="{{ $dept->department_id }}" {{ request('department_id') == $dept->department_id ? 'selected' : '' }}>
@@ -47,7 +77,7 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <select name="semester_id" class="form-select form-select-sm">
+                <select name="semester_id" class="form-select form-select-sm filter-input">
                     <option value="">-- All Semesters --</option>
                     @foreach($semesters as $sem)
                         <option value="{{ $sem->semester_id }}" {{ request('semester_id') == $sem->semester_id ? 'selected' : '' }}>
@@ -57,97 +87,86 @@
                 </select>
             </div>
             <div class="col-md-2">
-                <input type="text" name="academic_year" class="form-control form-control-sm" placeholder="Year (e.g. 2026-2027)" value="{{ request('academic_year') }}">
+                <select name="instructor_id" class="form-select form-select-sm filter-input">
+                    <option value="">-- All Instructors --</option>
+                    @foreach($instructors as $inst)
+                        <option value="{{ $inst->user_id }}" {{ request('instructor_id') == $inst->user_id ? 'selected' : '' }}>
+                            {{ $inst->full_name }}
+                        </option>
+                    @endforeach
+                </select>
             </div>
             <div class="col-md-2">
-                <button type="submit" class="btn btn-secondary btn-sm w-100">Filter</button>
+                <input type="text" name="academic_year" id="yearInput" class="form-control form-control-sm" placeholder="Year (e.g. 2026-2027)" value="{{ request('academic_year') }}">
+            </div>
+            <div class="col-md-1">
+                <button type="button" id="resetFiltersBtn" class="btn btn-outline-secondary btn-sm w-100" title="Reset Filters">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                </button>
             </div>
         </form>
     </div>
 
-    <!-- Courses Grid View -->
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Code</th>
-                        <th>Course Name</th>
-                        <th>Prerequisite</th>
-                        <th>Credit Hours</th>
-                        <th>Department</th>
-                        <th>Instructor</th>
-                        <th>Status</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($courses as $course)
-                        <tr>
-                            <td class="fw-bold">{{ $course->course_code }}</td>
-                            <td>{{ $course->course_name }}</td>
-
-                            <!-- Prerequisite Visual Badge -->
-                            <td>
-                                @if($course->prerequisite)
-                                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
-                                        <i class="bi bi-arrow-return-right me-1"></i>{{ $course->prerequisite->course_code }}
-                                    </span>
-                                    <small class="d-block text-muted">{{ $course->prerequisite->course_name }}</small>
-                                @else
-                                    <span class="text-muted small fst-italic">None</span>
-                                @endif
-                            </td>
-
-                            <td>{{ $course->credit_hours }} hrs</td>
-                            <td>{{ $course->department->department_name ?? 'N/A' }}</td>
-                            <td>{{ $course->instructor->full_name ?? 'N/A' }}</td>
-                            <td>
-                                @if($course->status === 'active')
-                                    <span class="badge bg-success">Active</span>
-                                @else
-                                    <span class="badge bg-danger">Inactive</span>
-                                @endif
-                            </td>
-                            <td class="text-end">
-                                <a href="{{ route('courses.show', $course->course_id) }}" class="btn btn-sm btn-outline-info" title="View Details">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-                                <a href="{{ route('courses.edit', $course->course_id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-
-                                {{-- Manager exclusive actions: status toggle & delete --}}
-                                @if(Auth::check() && (optional(Auth::user()->role)->role_name === 'manager' || Auth::user()->role_id == 1))
-                                    <form action="{{ route('courses.toggle-status', $course->course_id) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        @method('PATCH')
-                                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Toggle Status">
-                                            <i class="bi bi-toggle2-on"></i> Toggle
-                                        </button>
-                                    </form>
-
-                                    <form action="{{ route('courses.destroy', $course->course_id) }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this course?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
-                                            <i class="bi bi-trash"></i> Delete
-                                        </button>
-                                    </form>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="text-center py-4 text-muted">No courses registered yet.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-    <div class="card-footer bg-white">
-        {{ $courses->withQueryString()->links() }}
+    <!-- Courses Grid View (Updated dynamically via Ajax) -->
+    <div id="coursesTableContainer">
+        @include('courses.partials.table')
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<!-- jQuery for Dynamic Ajax Search -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script>
+    $(document).ready(function () {
+        let searchTimer;
+
+        function fetchCourses(url = "{{ route('courses.index') }}") {
+            $.ajax({
+                url: url,
+                type: 'GET',
+                data: $('#courseFilterForm').serialize(),
+                success: function (html) {
+                    $('#coursesTableContainer').html(html);
+                }
+            });
+        }
+
+        // Live search while typing (with a short 300ms delay)
+        $('#searchInput, #yearInput').on('keyup', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => fetchCourses(), 300);
+        });
+
+        // Instant filter on dropdown change
+        $('.filter-input').on('change', function () {
+            fetchCourses();
+        });
+
+        // Prevent full page reload if Enter is pressed
+        $('#courseFilterForm').on('submit', function (e) {
+            e.preventDefault();
+            fetchCourses();
+        });
+
+        // Reset all filters cleanly
+        $('#resetFiltersBtn').on('click', function () {
+            $('#courseFilterForm')[0].reset();
+            fetchCourses();
+        });
+
+        // Handle pagination clicks without page reload
+        $(document).on('click', '#coursesTableContainer .pagination a', function (e) {
+            e.preventDefault();
+            const pageUrl = $(this).attr('href');
+            $.ajax({
+                url: pageUrl,
+                type: 'GET',
+                success: function (html) {
+                    $('#coursesTableContainer').html(html);
+                }
+            });
+        });
+    });
+</script>
+@endpush

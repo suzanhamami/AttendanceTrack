@@ -29,7 +29,7 @@
                             <td class="fw-bold">{{ $course->course_code }}</td>
                             <td>{{ $course->course_name }}</td>
                             <td>{{ $course->department->department_name ?? 'N/A' }}</td>
-                            <td>{{ $course->deleted_at }}</td>
+                            <td>{{ $course->deleted_at->format('Y-m-d H:i') }}</td>
                             <td class="text-end">
                                 <form action="{{ route('courses.restore', $course->course_id) }}" method="POST" class="d-inline">
                                     @csrf

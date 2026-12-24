@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Log;
 
 class Course extends Model
 {
@@ -49,15 +50,21 @@ public function semester(): BelongsTo
     }
     protected static function booted()
     {
-        // Automatically set default status before creating a new course
         static::creating(function ($course) {
             $course->status = $course->status ?? 'active';
         });
 
-        // Trim extra spaces and standardize course code before saving (create or update)
         static::saving(function ($course) {
             $course->course_name = trim($course->course_name);
             $course->course_code = strtoupper(trim($course->course_code));
+            
+        });
+        static::created(function ($course) {
+            Log::info("New course created: {$course->course_code} - {$course->course_name} - " . now());
+        });
+
+        static::updated(function ($course) {
+            Log::info("Course updated: {$course->course_code} - {$course->course_name} - " . now());
         });
     }
 
@@ -68,12 +75,14 @@ public function semester(): BelongsTo
     }
 
     public function scopeSearch($query, $search)
-    {
-        if ($search) {
-            return $query->where('course_name', 'like', '%' . $search . '%');
-        }
-        return $query;
-    }
+{
+    if (!$search) return $query;
+
+    return $query->where(function ($q) use ($search) {
+        $q->where('course_name', 'like', "%{$search}%")
+          ->orWhere('course_code', 'like', "%{$search}%");
+    });
+}
 
     public function scopeOfDepartment($query, $departmentId)
     {
@@ -98,4 +107,11 @@ public function semester(): BelongsTo
         }
         return $query;
     }
+    public function scopeOfInstructor($query, $instructorId)
+{
+    if ($instructorId) {
+        return $query->where('instructor_id', $instructorId);
+    }
+    return $query;
+}
 }

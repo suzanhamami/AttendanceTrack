@@ -47,6 +47,20 @@
                 </a>
             </li>
         @endif
+        @if($isManager && Route::has('departments.index'))
+            <li>
+                <a href="{{ route('departments.index') }}" class="nav-link {{ request()->routeIs('departments.*') ? 'active' : '' }}">
+                    <span><i class="bi bi-building me-2"></i> Departments</span>
+                </a>
+            </li>
+        @endif
+        @if($isManager && Route::has('semesters.index'))
+            <li>
+                <a href="{{ route('semesters.index') }}" class="nav-link {{ request()->routeIs('semesters.*') ? 'active' : '' }}">
+                    <span><i class="bi bi-calendar3 me-2"></i> Semesters</span>
+                </a>
+            </li>
+        @endif
     </ul>
 
     {{-- Module 3: Students & Sections --}}
