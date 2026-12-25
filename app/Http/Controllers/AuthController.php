@@ -13,7 +13,6 @@ class AuthController extends Controller
             return redirect()->route('dashboard');
         }
 
-        // A previous Homework 1 demo session should not hijack Homework 2.
         if (!app()->environment('testing')) {
             $request->session()->forget(['hw1_role', 'hw1_username']);
         }
@@ -50,21 +49,28 @@ class AuthController extends Controller
             }
         }
 
-        // Real MySQL authentication for Homework 2.
-        if (Auth::attempt([
-            'username' => $credentials['username'],
-            'password' => $credentials['password'],
-            'status' => 'active',
-        ])) {
-            $request->session()->regenerate();
-            $request->session()->forget(['hw1_role', 'hw1_username']);
+       // Real MySQL authentication for Homework 2.
+if (Auth::attempt([
+    'username' => $credentials['username'],
+    'password' => $credentials['password'],
+    'status' => 'active',
+])) {
+    $request->session()->regenerate();
+    $request->session()->forget(['hw1_role', 'hw1_username']);
 
-            return redirect()->route('dashboard');
-        }
+    // Homework 3: Store authenticated user information in the session
+    session([
+        'user_id' => Auth::id(),
+        'department_id' => Auth::user()->department_id,
+        'user_role' => strtolower(Auth::user()->role?->role_name ?? 'user')
+    ]);
 
-        return back()->withErrors([
-            'username' => 'Invalid username/password or inactive account.',
-        ])->onlyInput('username');
+    return redirect()->route('dashboard');
+}
+
+return back()->withErrors([
+    'username' => 'Invalid username/password or inactive account.',
+])->onlyInput('username');
     }
 
     public function logout(Request $request)

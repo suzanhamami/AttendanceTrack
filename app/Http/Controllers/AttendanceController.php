@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers;
 
-
+use App\Http\Requests\StoreAttendanceRequest;
+use App\Http\Requests\UpdateAttendanceRequest;
 use App\Models\Attendance;
 use App\Models\Lecture;
 use App\Models\Student;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
+
 
 class AttendanceController extends Controller
 {
@@ -37,60 +35,20 @@ public function create()
     ));
 }
 
+// Save a new attendance record in MySQL
+public function store(StoreAttendanceRequest $request)
+{
+    $data = $request->validated();
 
-    // Save a new attendance record in MySQL
-    public function store(Request $request)
-    {
-        $data = $request->validate([
-            'lecture_id' => [
-                'required',
-                Rule::exists('lectures', 'id'),
-            ],
-            'student_id' => [
-                'required',
-                Rule::exists('students', 'student_id'),
-            ],
-            'status' => [
-                'required',
-                Rule::in(['present', 'absent', 'late', 'excused']),
-            ],
-            'notes' => 'nullable|string|max:255',
-        ]);
+    $data['recorded_at'] = now();
 
-        $lecture = Lecture::findOrFail($data['lecture_id']);
+    Attendance::create($data);
 
-        // Check that the student is enrolled in the lecture's section
-        $enrolled = DB::table('student_section')
-            ->where('student_id', $data['student_id'])
-            ->where('section_id', $lecture->section_id)
-            ->exists();
-
-        if (!$enrolled) {
-            throw ValidationException::withMessages([
-                'student_id' => 'This student is not enrolled in the lecture section.',
-            ]);
-        }
-
-        // Prevent duplicate attendance for the same lecture and student
-        $exists = Attendance::where('lecture_id', $data['lecture_id'])
-            ->where('student_id', $data['student_id'])
-            ->exists();
-
-        if ($exists) {
-            throw ValidationException::withMessages([
-                'student_id' => 'Attendance has already been recorded for this student and lecture.',
-            ]);
-        }
-
-        $data['recorded_at'] = now();
-
-        Attendance::create($data);
-
-        return redirect()
-            ->route('attendances.index')
-            ->with('success', 'Attendance recorded successfully.');
-    }
-
+    return redirect()
+        ->route('attendances.index')
+        ->with('success', 'Attendance recorded successfully.');
+}
+    
     // Display one attendance record
     public function show($id)
     {
@@ -110,32 +68,23 @@ public function create()
             'student',
         ])->findOrFail($id);
 
-        $this->checkEditTime($attendance);
 
         return view('attendances.edit', compact('attendance'));
     }
 
     // Update attendance in MySQL
-    public function update(Request $request, $id)
-    {
-        $attendance = Attendance::findOrFail($id);
+public function update(UpdateAttendanceRequest $request, $id)
+{
+    $attendance = Attendance::findOrFail($id);
 
-        $this->checkEditTime($attendance);
+    $data = $request->validated();
 
-        $data = $request->validate([
-            'status' => [
-                'required',
-                Rule::in(['present', 'absent', 'late', 'excused']),
-            ],
-            'notes' => 'nullable|string|max:255',
-        ]);
+    $attendance->update($data);
 
-        $attendance->update($data);
-
-        return redirect()
-            ->route('attendances.index')
-            ->with('success', 'Attendance updated successfully.');
-    }
+    return redirect()
+        ->route('attendances.index')
+        ->with('success', 'Attendance updated successfully.');
+}
 
     // Delete an attendance record
     // Manager-only permission will be enforced in routes
@@ -150,17 +99,8 @@ public function create()
             ->with('success', 'Attendance deleted successfully.');
     }
 
-    // Attendance may only be edited within 24 hours
-    private function checkEditTime(Attendance $attendance): void
-    {
-        if (
-            !$attendance->recorded_at ||
-            $attendance->recorded_at->copy()->addHours(24)->isPast()
-        ) {
-            abort(403, 'Attendance can only be edited within 24 hours of recording.');
-        }
-    }
 }
+    
 
 // ===== HOMEWORK 1 - ORIGINAL FAKE DATA CRUD =====
 // <?php

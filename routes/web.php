@@ -60,7 +60,7 @@ Route::middleware('role:manager')
 // ========================================
 
 // Database-authenticated managers and employees
-Route::middleware(['auth', 'role:manager,employee'])
+Route::middleware(['auth', 'verify.session', 'role:manager,employee'])
     ->group(function () {
 
         // Lecture CRUD
@@ -73,7 +73,7 @@ Route::middleware(['auth', 'role:manager,employee'])
     });
 
 // Only database-authenticated managers can delete
-Route::middleware(['auth', 'role:manager'])
+Route::middleware(['auth', 'verify.session', 'role:manager'])
     ->group(function () {
 
         Route::delete('/lectures/{id}', [LectureController::class, 'destroy'])
@@ -82,11 +82,11 @@ Route::middleware(['auth', 'role:manager'])
         Route::delete('/attendances/{id}', [AttendanceController::class, 'destroy'])
             ->name('attendances.destroy');
     });
-// Connected Homework 2 dashboard (does not change Homework 1 routes).
+// Connected Homework 2 dashboard .
 \Illuminate\Support\Facades\Route::get('/dashboard', function () {
     return view('dashboard', [
         'lectureCount' => \App\Models\Lecture::count(),
         'attendanceCount' => \App\Models\Attendance::count(),
         'studentCount' => \App\Models\Student::count(),
     ]);
-})->middleware(['auth', 'role:manager,employee'])->name('dashboard');
+})->middleware(['auth', 'verify.session', 'role:manager,employee'])->name('dashboard');

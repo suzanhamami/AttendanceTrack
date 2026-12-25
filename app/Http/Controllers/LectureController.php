@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 
+use App\Http\Requests\StoreLectureRequest;
+use App\Http\Requests\UpdateLectureRequest;
 use App\Models\Lecture;
 use App\Models\Section;
 use App\Models\Course;
@@ -39,16 +41,16 @@ $instructors = User::orderBy('user_id')->get();
     }
 
     // Save a new lecture to MySQL
-    public function store(Request $request)
-    {
-        $data = $this->validateLecture($request);
+   public function store(StoreLectureRequest $request)
+{
+    $data = $request->validated();
 
-        Lecture::create($data);
+    Lecture::create($data);
 
-        return redirect()
-            ->route('lectures.index')
-            ->with('success', 'Lecture created successfully.');
-    }
+    return redirect()
+        ->route('lectures.index')
+        ->with('success', 'Lecture created successfully.');
+}
 
     // Display the details of one lecture
     public function show($id)
@@ -83,18 +85,18 @@ public function edit($id)
 
 
     // Update an existing lecture in MySQL
-    public function update(Request $request, $id)
-    {
-        $lecture = Lecture::findOrFail($id);
+public function update(UpdateLectureRequest $request, $id)
+{
+    $lecture = Lecture::findOrFail($id);
 
-        $data = $this->validateLecture($request);
+    $data = $request->validated();
 
-        $lecture->update($data);
+    $lecture->update($data);
 
-        return redirect()
-            ->route('lectures.index')
-            ->with('success', 'Lecture updated successfully.');
-    }
+    return redirect()
+        ->route('lectures.index')
+        ->with('success', 'Lecture updated successfully.');
+}
 
     // Delete a lecture if no attendance records are linked
     public function destroy($id)
@@ -114,47 +116,9 @@ public function edit($id)
             ->with('success', 'Lecture deleted successfully.');
     }
 
-    // Validate lecture information
-    private function validateLecture(Request $request): array
-    {
-        $data = $request->validate([
-            'title' => 'required|string|between:3,200',
-            'lecture_date' => 'required|date',
-            'lecture_time' => 'required|date_format:H:i',
-            'duration' => 'required|integer|min:1',
-            'section_id' => [
-                'required',
-                Rule::exists('sections', 'section_id'),
-            ],
-            'course_id' => [
-                'required',
-                Rule::exists('courses', 'course_id'),
-            ],
-            'instructor_id' => [
-                'required',
-                Rule::exists('users', 'user_id'),
-            ],
-        ]);
-
-        $section = Section::findOrFail($data['section_id']);
-
-        // Make sure the selected course belongs to the section
-        if ((int) $section->course_id !== (int) $data['course_id']) {
-            throw ValidationException::withMessages([
-                'course_id' => 'The course must match the selected section.',
-            ]);
-        }
-
-        // Make sure the instructor matches the section
-        if ((int) $section->instructor_id !== (int) $data['instructor_id']) {
-            throw ValidationException::withMessages([
-                'instructor_id' => 'The instructor must match the selected section.',
-            ]);
-        }
-
-        return $data;
-    }
+   
 }
+    
 
 // ===== HOMEWORK 1 - ORIGINAL FAKE DATA CRUD =====
 // <?php
