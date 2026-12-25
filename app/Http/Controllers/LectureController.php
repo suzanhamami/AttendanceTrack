@@ -2,37 +2,75 @@
 
 namespace App\Http\Controllers;
 
-
 use App\Http\Requests\StoreLectureRequest;
 use App\Http\Requests\UpdateLectureRequest;
+use App\Models\Course;
 use App\Models\Lecture;
 use App\Models\Section;
-use App\Models\Course;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 
 class LectureController extends Controller
 {
-    // Display all lectures from MySQL
-    public function index()
+    // HW4 - Display lectures with scopes and pagination
+    public function index(Request $request)
     {
-        $lectures = Lecture::with([
+        $request->validate([
+            'course_id' => 'nullable|integer',
+            'section_id' => 'nullable|integer',
+            'lecture_date' => 'nullable|date_format:Y-m-d',
+            'per_page' => 'nullable|integer|in:5,10,20',
+            'search' => 'nullable|string|max:255',
+        ]);
+
+        $query = Lecture::with([
             'section',
             'course',
             'instructor',
-        ])->orderBy('lecture_date', 'desc')->get();
+        ]);
 
-        return view('lectures.index', compact('lectures'));
+        if ($request->filled('course_id')) {
+            $query->byCourse($request->integer('course_id'));
+        }
+
+        if ($request->filled('section_id')) {
+            $query->bySection($request->integer('section_id'));
+        }
+
+        if ($request->filled('lecture_date')) {
+            $query->byDate($request->input('lecture_date'));
+        }
+
+        // HW4 - Apply Text Search Scope
+        if ($request->filled('search')) {
+            $query->search($request->input('search'));
+        }
+
+        $perPage = $request->filled('per_page')
+    ? $request->integer('per_page')
+    : 5;
+
+        $lectures = $query->orderBy('lecture_date', 'desc')
+            ->paginate($perPage)
+            ->withQueryString();
+
+        $courses = Course::orderBy('course_id')->get();
+        $sections = Section::orderBy('section_id')->get();
+
+        return view('lectures.index', compact(
+            'lectures',
+            'courses',
+            'sections'
+        ));
     }
 
     // Display the form for creating a lecture
     public function create()
     {
-       $sections = Section::orderBy('section_id')->get();
-$courses = Course::orderBy('course_id')->get();
-$instructors = User::orderBy('user_id')->get();
+        $sections = Section::orderBy('section_id')->get();
+        $courses = Course::orderBy('course_id')->get();
+        $instructors = User::orderBy('user_id')->get();
+
         return view('lectures.create', compact(
             'sections',
             'courses',
@@ -40,20 +78,20 @@ $instructors = User::orderBy('user_id')->get();
         ));
     }
 
-    // Save a new lecture to MySQL
-   public function store(StoreLectureRequest $request)
-{
-    $data = $request->validated();
+    // Save a new lecture
+    public function store(StoreLectureRequest $request)
+    {
+        $data = $request->validated();
 
-    Lecture::create($data);
+        Lecture::create($data);
 
-    return redirect()
-        ->route('lectures.index')
-        ->with('success', 'Lecture created successfully.');
-}
+        return redirect()
+            ->route('lectures.index')
+            ->with('success', 'Lecture created successfully.');
+    }
 
-    // Display the details of one lecture
-    public function show($id)
+    // Display lecture details
+    public function show(int $id)
     {
         $lecture = Lecture::with([
             'section',
@@ -66,44 +104,42 @@ $instructors = User::orderBy('user_id')->get();
     }
 
     // Display the form for editing a lecture
-   
-public function edit($id)
-{
-    $lecture = Lecture::findOrFail($id);
-
-    $sections = Section::orderBy('section_id')->get();
-    $courses = Course::orderBy('course_id')->get();
-    $instructors = User::orderBy('user_id')->get();
-
-    return view('lectures.edit', compact(
-        'lecture',
-        'sections',
-        'courses',
-        'instructors'
-    ));
-}
-
-
-    // Update an existing lecture in MySQL
-public function update(UpdateLectureRequest $request, $id)
-{
-    $lecture = Lecture::findOrFail($id);
-
-    $data = $request->validated();
-
-    $lecture->update($data);
-
-    return redirect()
-        ->route('lectures.index')
-        ->with('success', 'Lecture updated successfully.');
-}
-
-    // Delete a lecture if no attendance records are linked
-    public function destroy($id)
+    public function edit(int $id)
     {
         $lecture = Lecture::findOrFail($id);
 
-        if ($lecture->attendances()->exists()) {
+        $sections = Section::orderBy('section_id')->get();
+        $courses = Course::orderBy('course_id')->get();
+        $instructors = User::orderBy('user_id')->get();
+
+        return view('lectures.edit', compact(
+            'lecture',
+            'sections',
+            'courses',
+            'instructors'
+        ));
+    }
+
+    // Update an existing lecture
+    public function update(UpdateLectureRequest $request, int $id)
+    {
+        $lecture = Lecture::findOrFail($id);
+
+        $data = $request->validated();
+
+        $lecture->update($data);
+
+        return redirect()
+            ->route('lectures.index')
+            ->with('success', 'Lecture updated successfully.');
+    }
+
+    // HW4 - Soft delete a lecture
+    public function destroy(int $id)
+    {
+        $lecture = Lecture::findOrFail($id);
+
+        if ($lecture->attendances()->withTrashed()->exists()) {
             return redirect()
                 ->route('lectures.index')
                 ->with('error', 'Cannot delete a lecture with attendance records.');
@@ -113,121 +149,47 @@ public function update(UpdateLectureRequest $request, $id)
 
         return redirect()
             ->route('lectures.index')
-            ->with('success', 'Lecture deleted successfully.');
+            ->with('success', 'Lecture moved to trash successfully.');
     }
 
-   
-}
-    
+    // HW4 - Display soft-deleted lectures
+    public function trash()
+    {
+        $lectures = Lecture::onlyTrashed()
+            ->with(['section', 'course', 'instructor'])
+            ->orderBy('deleted_at', 'desc')
+            ->paginate(5);
 
-// ===== HOMEWORK 1 - ORIGINAL FAKE DATA CRUD =====
-// <?php
-// 
-// namespace App\Http\Controllers\Homework1;
-// use App\Http\Controllers\Controller;
-// 
-// use Illuminate\Http\Request;
-// 
-// 
-// class LectureController extends Controller
-// {
-//     private function getLectures(Request $request)
-//     {
-//         if (!$request->session()->has('hw1_lectures')) {
-//             $request->session()->put('hw1_lectures', [
-//                 ['id' => 1, 'title' => 'Introduction to PHP', 'lecture_date' => '2026-11-01', 'section_id' => 1],
-//                 ['id' => 2, 'title' => 'Laravel Basics', 'lecture_date' => '2026-11-02', 'section_id' => 1],
-//                 ['id' => 3, 'title' => 'Database Design', 'lecture_date' => '2026-11-03', 'section_id' => 2],
-//                 ['id' => 4, 'title' => 'Eloquent Models', 'lecture_date' => '2026-11-04', 'section_id' => 2],
-//                 ['id' => 5, 'title' => 'Web Development', 'lecture_date' => '2026-11-05', 'section_id' => 3],
-//             ]);
-//         }
-// 
-//         return $request->session()->get('hw1_lectures');
-//     }
-// 
-//     public function index(Request $request)
-//     {
-//         return response()->json($this->getLectures($request));
-//     }
-// 
-//     public function show(Request $request, $id)
-//     {
-//         foreach ($this->getLectures($request) as $lecture) {
-//             if ($lecture['id'] == $id) {
-//                 return response()->json($lecture);
-//             }
-//         }
-// 
-//         return response()->json(['error' => 'Lecture not found'], 404);
-//     }
-// 
-//     public function store(Request $request)
-//     {
-//         $data = $request->validate([
-//             'title' => 'required|string|between:3,200',
-//             'lecture_date' => 'required|date',
-//             'section_id' => 'required|integer|min:1',
-//         ]);
-// 
-//         $lectures = $this->getLectures($request);
-// 
-//         $newLecture = [
-//             'id' => empty($lectures) ? 1 : max(array_column($lectures, 'id')) + 1,
-//             'title' => $data['title'],
-//             'lecture_date' => $data['lecture_date'],
-//             'section_id' => $data['section_id'],
-//         ];
-// 
-//         $lectures[] = $newLecture;
-//         $request->session()->put('hw1_lectures', $lectures);
-// 
-//         return response()->json($newLecture, 201);
-//     }
-// 
-//     public function update(Request $request, $id)
-//     {
-//         $data = $request->validate([
-//             'title' => 'required|string|between:3,200',
-//             'lecture_date' => 'required|date',
-//             'section_id' => 'required|integer|min:1',
-//         ]);
-// 
-//         $lectures = $this->getLectures($request);
-// 
-//         foreach ($lectures as $index => $lecture) {
-//             if ($lecture['id'] == $id) {
-//                 $lectures[$index] = array_merge($lecture, $data);
-//                 $request->session()->put('hw1_lectures', $lectures);
-// 
-//                 return response()->json($lectures[$index]);
-//             }
-//         }
-// 
-//         return response()->json(['error' => 'Lecture not found'], 404);
-//     }
-// 
-//     public function destroy(Request $request, $id)
-//     {
-//         $lectures = $this->getLectures($request);
-// 
-//         foreach ($lectures as $index => $lecture) {
-//             if ($lecture['id'] == $id) {
-//                 unset($lectures[$index]);
-// 
-//                 $request->session()->put(
-//                     'hw1_lectures',
-//                     array_values($lectures)
-//                 );
-// 
-//                 return response()->json([
-//                     'message' => 'Lecture deleted successfully'
-//                 ]);
-//             }
-//         }
-// 
-//         return response()->json(['error' => 'Lecture not found'], 404);
-//     }
-// }
-// 
-// ===== END HOMEWORK 1 =====
+        return view('lectures.trash', compact('lectures'));
+    }
+
+    // HW4 - Restore a deleted lecture
+    public function restore(int $id)
+    {
+        $lecture = Lecture::onlyTrashed()->findOrFail($id);
+
+        $lecture->restore();
+
+        return redirect()
+            ->route('lectures.trash')
+            ->with('success', 'Lecture restored successfully.');
+    }
+
+    // HW4 - Permanently delete a lecture
+    public function forceDelete(int $id)
+    {
+        $lecture = Lecture::onlyTrashed()->findOrFail($id);
+
+        if ($lecture->attendances()->withTrashed()->exists()) {
+            return redirect()
+                ->route('lectures.trash')
+                ->with('error', 'Cannot permanently delete a lecture with attendance records.');
+        }
+
+        $lecture->forceDelete();
+
+        return redirect()
+            ->route('lectures.trash')
+            ->with('success', 'Lecture permanently deleted.');
+    }
+}

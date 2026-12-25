@@ -2,10 +2,15 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Log;
 
 class Lecture extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'title',
         'lecture_date',
@@ -20,6 +25,47 @@ class Lecture extends Model
         'lecture_date' => 'date',
         'duration' => 'integer',
     ];
+
+    // HW4 - Model Events
+
+    protected static function booted(): void
+    {
+        static::created(function (Lecture $lecture) {
+            Log::info('Lecture created', [
+                'lecture_id' => $lecture->id,
+                'title' => $lecture->title,
+            ]);
+        });
+
+        static::updated(function (Lecture $lecture) {
+            Log::info('Lecture updated', [
+                'lecture_id' => $lecture->id,
+                'title' => $lecture->title,
+                'changes' => $lecture->getChanges(),
+            ]);
+        });
+
+        static::deleted(function (Lecture $lecture) {
+            Log::info(
+                $lecture->isForceDeleting()
+                    ? 'Lecture permanently deleted'
+                    : 'Lecture soft deleted',
+                [
+                    'lecture_id' => $lecture->id,
+                    'title' => $lecture->title,
+                ]
+            );
+        });
+
+        static::restored(function (Lecture $lecture) {
+            Log::info('Lecture restored', [
+                'lecture_id' => $lecture->id,
+                'title' => $lecture->title,
+            ]);
+        });
+    }
+
+    // Relationships
 
     public function section()
     {
@@ -40,5 +86,27 @@ class Lecture extends Model
     {
         return $this->hasMany(Attendance::class, 'lecture_id', 'id');
     }
-}
 
+    // HW4 - Local Query Scopes
+
+    public function scopeByCourse(Builder $query, int $courseId)
+    {
+        return $query->where('course_id', $courseId);
+    }
+
+    public function scopeBySection(Builder $query, int $sectionId)
+    {
+        return $query->where('section_id', $sectionId);
+    }
+
+    public function scopeByDate(Builder $query, string $date)
+    {
+        return $query->whereDate('lecture_date', $date);
+    }
+
+    // HW4 - Text Search Scope
+    public function scopeSearch(Builder $query, string $search)
+    {
+        return $query->where('title', 'like', '%'.$search.'%');
+    }
+}

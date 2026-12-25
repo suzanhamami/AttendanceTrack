@@ -56,6 +56,42 @@ Route::middleware('role:manager')
 
 
 // ========================================
+// HOMEWORK 4 - SOFT DELETES
+// ========================================
+
+// Only authenticated managers can access the trash,
+// restore records, or permanently delete records.
+
+Route::middleware(['auth', 'verify.session', 'role:manager'])
+    ->group(function () {
+
+        // Lecture Trash
+        Route::get('/lectures/trash', [LectureController::class, 'trash'])
+            ->name('lectures.trash');
+
+        Route::patch('/lectures/{id}/restore', [LectureController::class, 'restore'])
+            ->whereNumber('id')
+            ->name('lectures.restore');
+
+        Route::delete('/lectures/{id}/force-delete', [LectureController::class, 'forceDelete'])
+            ->whereNumber('id')
+            ->name('lectures.forceDelete');
+
+        // Attendance Trash
+        Route::get('/attendances/trash', [AttendanceController::class, 'trash'])
+            ->name('attendances.trash');
+
+        Route::patch('/attendances/{id}/restore', [AttendanceController::class, 'restore'])
+            ->whereNumber('id')
+            ->name('attendances.restore');
+
+        Route::delete('/attendances/{id}/force-delete', [AttendanceController::class, 'forceDelete'])
+            ->whereNumber('id')
+            ->name('attendances.forceDelete');
+    });
+
+
+// ========================================
 // HOMEWORK 2 - MYSQL CRUD
 // ========================================
 
@@ -66,6 +102,10 @@ Route::middleware(['auth', 'verify.session', 'role:manager,employee'])
         // Lecture CRUD
         Route::resource('lectures', LectureController::class)
             ->except(['destroy']);
+
+        // HW4 - Attendance Statistics (Advanced Query Builder)
+        Route::get('/attendances/statistics', [AttendanceController::class, 'statistics'])
+            ->name('attendances.statistics');
 
         // Attendance CRUD
         Route::resource('attendances', AttendanceController::class)
@@ -82,11 +122,19 @@ Route::middleware(['auth', 'verify.session', 'role:manager'])
         Route::delete('/attendances/{id}', [AttendanceController::class, 'destroy'])
             ->name('attendances.destroy');
     });
-// Connected Homework 2 dashboard .
-\Illuminate\Support\Facades\Route::get('/dashboard', function () {
+
+
+// ========================================
+// DASHBOARD
+// ========================================
+
+Route::get('/dashboard', function () {
     return view('dashboard', [
         'lectureCount' => \App\Models\Lecture::count(),
         'attendanceCount' => \App\Models\Attendance::count(),
         'studentCount' => \App\Models\Student::count(),
     ]);
-})->middleware(['auth', 'verify.session', 'role:manager,employee'])->name('dashboard');
+})->middleware(['auth', 'verify.session', 'role:manager,employee'])
+    ->name('dashboard');
+
+    
