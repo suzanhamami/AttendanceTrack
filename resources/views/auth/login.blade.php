@@ -88,10 +88,13 @@
                         </button>
                     </form>
 
-                    <div class="mt-4 p-2 bg-light rounded text-muted small">
-                        <strong>Test Accounts:</strong><br>
-                        Manager: <code>manager</code> / <code>12345678</code><br>
-                        Employee: <code>employee</code> / <code>12345678</code>
+                    <div class="mt-4 p-3 bg-light rounded text-muted small">
+                        <strong class="d-block mb-1 text-dark">Test Accounts (Password: <code>12345678</code>)</strong>
+                        <div>System Admin: <code>admin</code> <span class="text-secondary">(All Blocks)</span></div>
+                        <div>Courses Manager: <code>manager</code> <span class="text-secondary">(Block 2)</span></div>
+                        <div>Courses Employee: <code>employee</code> <span class="text-secondary">(Block 2)</span></div>
+                        <div>Student: <code>student</code> <span class="text-secondary">(Read-Only)</span></div>
+                        <div>Block 3 Manager: <code>manager_m3</code> <span class="text-secondary">(403 Test)</span></div>
                     </div>
                 </div>
             </div>

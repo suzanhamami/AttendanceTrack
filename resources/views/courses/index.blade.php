@@ -4,26 +4,32 @@
 @section('page-title', 'Courses Management')
 
 @section('content')
+@php
+    /** @var \App\Models\User|null $user */
+    $user = Auth::user();
+@endphp
+
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
         <h5 class="mb-0 fw-bold text-primary">
             <i class="bi bi-book-half me-1"></i> Courses List
         </h5>
         <div>
-            @if(Auth::check() && (optional(Auth::user()->role)->role_name === 'manager' || Auth::user()->role_id == 1))
+            @if($user && $user->canManageCourses())
                 <a href="{{ route('courses.trash') }}" class="btn btn-outline-danger btn-sm me-1">
                     <i class="bi bi-trash me-1"></i> Trash
                 </a>
             @endif
-            <a href="{{ route('courses.create') }}" class="btn btn-primary btn-sm">
-                <i class="bi bi-plus-lg me-1"></i> Add New Course
-            </a>
+            @if($user && $user->canWriteCourses())
+                <a href="{{ route('courses.create') }}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-plus-lg me-1"></i> Add New Course
+                </a>
+            @endif
         </div>
     </div>
 
-    <!-- Course Statistics by Academic Year (Query Builder) -->
-   
-    @if($countsByYear->count() || $countsByDepartment->count())
+    <!-- Course Statistics (Query Builder) -->
+    @if($countsByYear->count() || $countsBySemester->count())
         <div class="card-body py-2 bg-white border-bottom small d-flex flex-wrap gap-3 align-items-center justify-content-between">
             <div class="d-flex flex-wrap gap-3">
                 @if($countsByYear->count())
@@ -37,12 +43,12 @@
                     </div>
                 @endif
 
-                @if($countsByDepartment->count())
+                @if($countsBySemester->count())
                     <div>
-                        <strong class="me-1 text-muted">By Department:</strong>
-                        @foreach($countsByDepartment as $stat)
+                        <strong class="me-1 text-muted">By Semester:</strong>
+                        @foreach($countsBySemester as $stat)
                             <span class="badge bg-success-subtle text-success me-1">
-                                {{ $stat->department }}: {{ $stat->total }}
+                                {{ $stat->semester }}: {{ $stat->total }}
                             </span>
                         @endforeach
                     </div>
@@ -60,21 +66,12 @@
             </div>
         </div>
     @endif
+
     <!-- Dynamic Multi-Filter Bar (jQuery Ajax) -->
     <div class="card-body bg-light border-bottom">
         <form id="courseFilterForm" method="GET" action="{{ route('courses.index') }}" class="row g-2">
-            <div class="col-md-3">
-                <input type="text" name="search" id="searchInput" class="form-control form-control-sm" placeholder="Search course name..." value="{{ request('search') }}">
-            </div>
-            <div class="col-md-2">
-                <select name="department_id" class="form-select form-select-sm filter-input">
-                    <option value="">-- All Departments --</option>
-                    @foreach($departments as $dept)
-                        <option value="{{ $dept->department_id }}" {{ request('department_id') == $dept->department_id ? 'selected' : '' }}>
-                            {{ $dept->department_name }}
-                        </option>
-                    @endforeach
-                </select>
+            <div class="col-md-4">
+                <input type="text" name="search" id="searchInput" class="form-control form-control-sm" placeholder="Search course name or code..." value="{{ request('search') }}">
             </div>
             <div class="col-md-2">
                 <select name="semester_id" class="form-select form-select-sm filter-input">
@@ -86,7 +83,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-3">
                 <select name="instructor_id" class="form-select form-select-sm filter-input">
                     <option value="">-- All Instructors --</option>
                     @foreach($instructors as $inst)

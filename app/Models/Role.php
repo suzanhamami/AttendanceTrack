@@ -11,8 +11,8 @@ class Role extends Model
     public $timestamps = false;
     protected $fillable = ['role_name', 'description'];
 
-    public function users(): HasMany
-    {
-        return $this->hasMany(User::class);
-    }
+   public function users(): HasMany
+{
+    return $this->hasMany(User::class, 'role_id', 'role_id');
+}
 }

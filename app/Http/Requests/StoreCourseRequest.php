@@ -17,7 +17,6 @@ class StoreCourseRequest extends FormRequest
             'course_name'   => 'required|string|min:3|max:100|unique:courses,course_name',
             'course_code'   => 'required|string|max:20|unique:courses,course_code',
             'credit_hours'  => 'required|integer|min:1|max:6',
-            'department_id' => 'required|exists:departments,department_id',
             'instructor_id' => 'required|exists:users,user_id',
             'semester_id'   => 'required|exists:semesters,semester_id',
             'academic_year' => 'required|string|max:20',
@@ -37,7 +36,6 @@ class StoreCourseRequest extends FormRequest
             'credit_hours.integer'  => 'Credit hours must be an integer.',
             'credit_hours.min'      => 'Credit hours must be between 1 and 6.',
             'credit_hours.max'      => 'Credit hours must be between 1 and 6.',
-            'department_id.exists'  => 'The selected department does not exist.',
             'instructor_id.exists'  => 'The selected instructor does not exist.',
             'semester_id.exists'    => 'The selected semester does not exist.',
         ];

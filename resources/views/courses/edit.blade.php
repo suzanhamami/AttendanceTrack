@@ -36,27 +36,14 @@
                     @enderror
                 </div>
 
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label class="form-label">Credit Hours (1-6)</label>
                     <input type="number" name="credit_hours" class="form-control" min="1" max="6" value="{{ old('credit_hours', $course->credit_hours) }}" required>
                     @error('credit_hours')
                         <div class="text-danger">{{ $message }}</div>
                     @enderror
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label">Department</label>
-                    <select name="department_id" class="form-select" required>
-                        @foreach($departments as $dept)
-                            <option value="{{ $dept->department_id }}" {{ old('department_id', $course->department_id) == $dept->department_id ? 'selected' : '' }}>
-                                {{ $dept->department_name }}
-                            </option>
-                        @endforeach
-                    </select>
-                    @error('department_id')
-                        <div class="text-danger">{{ $message }}</div>
-                    @enderror
-                </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     <label class="form-label">Semester</label>
                     <select name="semester_id" class="form-select" required>
                         @foreach($semesters as $sem)
@@ -123,6 +110,7 @@
     </div>
 </div>
 @endsection
+
 @push('scripts')
 <script>
     document.querySelector('form[action*="courses"]').addEventListener('submit', function (e) {

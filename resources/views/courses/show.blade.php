@@ -1,6 +1,11 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    /** @var \App\Models\User|null $user */
+    $user = Auth::user();
+@endphp
+
 <div class="card shadow-sm col-md-8 mx-auto">
     <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
         <h5 class="mb-0 fw-bold">{{ $course->course_name }} ({{ $course->course_code }})</h5>
@@ -10,9 +15,6 @@
     </div>
     <div class="card-body">
         <div class="row g-3">
-            <div class="col-sm-6">
-                <strong>Department:</strong> {{ $course->department->department_name ?? 'N/A' }}
-            </div>
             <div class="col-sm-6">
                 <strong>Instructor:</strong> {{ $course->instructor->full_name ?? 'N/A' }}
             </div>
@@ -36,7 +38,9 @@
     </div>
     <div class="card-footer bg-white text-end">
         <a href="{{ route('courses.index') }}" class="btn btn-secondary btn-sm">Back to Courses</a>
-        <a href="{{ route('courses.edit', $course->course_id) }}" class="btn btn-primary btn-sm">Edit Course</a>
+        @if($user && $user->canWriteCourses())
+            <a href="{{ route('courses.edit', $course->course_id) }}" class="btn btn-primary btn-sm">Edit Course</a>
+        @endif
     </div>
 </div>
 @endsection

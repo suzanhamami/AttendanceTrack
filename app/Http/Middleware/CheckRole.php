@@ -11,21 +11,16 @@ class CheckRole
 {
     public function handle(Request $request, Closure $next, ...$roles): Response
     {
-if (!Auth::check() || !$request->session()->has('user_id')) {
-    return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
-}
-
-        $user = Auth::user();
-
-        $userRole = null;
-        if ($user->role) {
-            $userRole = strtolower($user->role->role_name);
+        if (!Auth::check() || !$request->session()->has('user_id')) {
+            return redirect()->route('login')->withErrors(['username' => 'Please login first.']);
         }
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $userRole = $user->roleName();
 
-        if (!$userRole && $user->role_id == 1) {
-            $userRole = 'manager';
-        } elseif (!$userRole && $user->role_id == 2) {
-            $userRole = 'employee';
+        // System Administrator bypasses role restrictions across all blocks
+        if ($userRole === 'admin') {
+            return $next($request);
         }
 
         $allowedRoles = array_map('strtolower', $roles);

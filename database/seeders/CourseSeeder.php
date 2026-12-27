@@ -14,21 +14,45 @@ class CourseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Roles
+        // 1. Unified Roles (4 roles)
+        $adminRole = Role::firstOrCreate(
+            ['role_name' => 'admin'],
+            ['description' => 'System Administrator (Full Access)']
+        );
+
         $managerRole = Role::firstOrCreate(
             ['role_name' => 'manager'],
-            ['description' => 'Department Manager']
+            ['description' => 'Department Block Manager']
         );
 
         $employeeRole = Role::firstOrCreate(
             ['role_name' => 'employee'],
-            ['description' => 'Department Staff']
+            ['description' => 'Department Block Staff']
         );
 
-        // 2. Departments
-        $depSE = Department::firstOrCreate(['department_name' => 'Software Engineering']);
-        $depIS = Department::firstOrCreate(['department_name' => 'Information Systems']);
-        $depAI = Department::firstOrCreate(['department_name' => 'Artificial Intelligence']);
+        $studentRole = Role::firstOrCreate(
+            ['role_name' => 'student'],
+            ['description' => 'Student (Read-Only)']
+        );
+
+        // 2. Five Fixed System Blocks (departments table)
+        $blocks = [
+            1 => 'Users & Roles',
+            2 => 'Courses & Subjects',
+            3 => 'Students & Sections',
+            4 => 'Lectures & Attendance',
+            5 => 'Exams & Grades',
+        ];
+
+        foreach ($blocks as $id => $name) {
+            Department::updateOrCreate(
+                ['department_id' => $id],
+                ['department_name' => $name]
+            );
+        }
+
+        // Move any existing courses to Block 2 (Courses & Subjects)
+        Course::withTrashed()->update(['department_id' => 2]);
 
         // 3. Semesters
         $sem1 = Semester::firstOrCreate(
@@ -36,121 +60,96 @@ class CourseSeeder extends Seeder
             ['start_date' => '2026-09-15', 'end_date' => '2027-01-20']
         );
 
-        $sem2 = Semester::firstOrCreate(
+        Semester::firstOrCreate(
             ['semester_name' => 'Spring Semester 2027'],
             ['start_date' => '2027-02-10', 'end_date' => '2027-06-15']
         );
 
-        // 4. Users (Manager, Employee, Instructor)
-        User::firstOrCreate(
+        // 4. Test Users (Password for all: 12345678)
+        User::updateOrCreate(
+            ['username' => 'admin'],
+            [
+                'full_name'     => 'System Administrator',
+                'email'         => 'admin@attendance.edu',
+                'password'      => Hash::make('12345678'),
+                'role_id'       => $adminRole->role_id,
+                'department_id' => 1,
+                'status'        => 'active',
+            ]
+        );
+
+        User::updateOrCreate(
             ['username' => 'manager'],
             [
-                'full_name' => 'Dr. Department Manager',
-                'email' => 'manager@attendance.edu',
-                'password' => Hash::make('12345678'),
-                'role_id' => $managerRole->getKey(),             
-                'department_id' => $depSE->getKey(),            
-                'status' => 'active'
+                'full_name'     => 'Courses Block Manager',
+                'email'         => 'manager@attendance.edu',
+                'password'      => Hash::make('12345678'),
+                'role_id'       => $managerRole->role_id,
+                'department_id' => 2,
+                'status'        => 'active',
             ]
         );
 
-        User::firstOrCreate(
+        User::updateOrCreate(
             ['username' => 'employee'],
             [
-                'full_name' => 'Staff Employee',
-                'email' => 'employee@attendance.edu',
-                'password' => Hash::make('12345678'),
-                'role_id' => $employeeRole->getKey(),
-                'department_id' => $depSE->getKey(),
-                'status' => 'active'
+                'full_name'     => 'Courses Block Employee',
+                'email'         => 'employee@attendance.edu',
+                'password'      => Hash::make('12345678'),
+                'role_id'       => $employeeRole->role_id,
+                'department_id' => 2,
+                'status'        => 'active',
             ]
         );
 
-        $instructor = User::firstOrCreate(
+        User::updateOrCreate(
+            ['username' => 'student'],
+            [
+                'full_name'     => 'Test Student',
+                'email'         => 'student@attendance.edu',
+                'password'      => Hash::make('12345678'),
+                'role_id'       => $studentRole->role_id,
+                'department_id' => 3,
+                'status'        => 'active',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['username' => 'manager_m3'],
+            [
+                'full_name'     => 'Students Block Manager',
+                'email'         => 'manager.m3@attendance.edu',
+                'password'      => Hash::make('12345678'),
+                'role_id'       => $managerRole->role_id,
+                'department_id' => 3,
+                'status'        => 'active',
+            ]
+        );
+
+        $instructor = User::updateOrCreate(
             ['username' => 'abdo_khoury'],
             [
-                'full_name' => 'Dr. Abdo Khoury',
-                'email' => 'abdo.khoury@attendance.edu',
-                'password' => Hash::make('12345678'),
-                'role_id' => $employeeRole->getKey(),
-                'department_id' => $depSE->getKey(),
-                'status' => 'active'
+                'full_name'     => 'Dr. Abdo Khoury',
+                'email'         => 'abdo.khoury@attendance.edu',
+                'password'      => Hash::make('12345678'),
+                'role_id'       => $employeeRole->role_id,
+                'department_id' => 2,
+                'status'        => 'active',
             ]
         );
 
-        // 5. Courses 
-        $courseWeb1 = Course::firstOrCreate(
-            ['course_code' => 'CS100'],
-            [
-                'course_name' => 'Web Programming 1',
-                'credit_hours' => 3,
-                'department_id' => $depSE->getKey(),
-                'instructor_id' => $instructor->getKey(),
-                'semester_id' => $sem1->getKey(),
-                'academic_year' => '2026-2027',
-                'description' => 'Fundamental web principles including HTML, CSS, JavaScript, and PHP.',
-                'prerequisite_id' => null,
-                'status' => 'active',
-            ]
-        );
-
+        // 5. Ensure at least one sample course exists
         Course::firstOrCreate(
-            ['course_code' => 'CS101'],
+            ['course_code' => 'WP202'],
             [
-                'course_name' => 'Web Programming 2',
-                'credit_hours' => 3,
-                'department_id' => $depSE->getKey(),
-                'instructor_id' => $instructor->getKey(),
-                'semester_id' => $sem2->getKey(),
+                'course_name'   => 'Web Programming 2',
+                'credit_hours'  => 3,
+                'department_id' => 2,
+                'instructor_id' => $instructor->user_id,
+                'semester_id'   => $sem1->semester_id,
                 'academic_year' => '2026-2027',
-                'description' => 'Advanced web development using PHP 8.2 and Laravel framework.',
-                'prerequisite_id' => $courseWeb1->getKey(),
-                'status' => 'active',
-            ]
-        );
-
-        Course::firstOrCreate(
-            ['course_code' => 'CS102'],
-            [
-                'course_name' => 'Database Systems 2',
-                'credit_hours' => 3,
-                'department_id' => $depIS->getKey(),
-                'instructor_id' => $instructor->getKey(),
-                'semester_id' => $sem1->getKey(),
-                'academic_year' => '2026-2027',
-                'description' => 'Relational database architecture, queries, and optimization.',
-                'prerequisite_id' => null,
-                'status' => 'active',
-            ]
-        );
-
-        Course::firstOrCreate(
-            ['course_code' => 'AI301'],
-            [
-                'course_name' => 'Artificial Intelligence',
-                'credit_hours' => 3,
-                'department_id' => $depAI->getKey(),
-                'instructor_id' => $instructor->getKey(),
-                'semester_id' => $sem2->getKey(),
-                'academic_year' => '2026-2027',
-                'description' => 'Search algorithms, problem solving, and intro to machine learning.',
-                'prerequisite_id' => null,
-                'status' => 'inactive',
-            ]
-        );
-
-        Course::firstOrCreate(
-            ['course_code' => 'SE201'],
-            [
-                'course_name' => 'Software Engineering 1',
-                'credit_hours' => 4,
-                'department_id' => $depSE->getKey(),
-                'instructor_id' => $instructor->getKey(),
-                'semester_id' => $sem1->getKey(),
-                'academic_year' => '2026-2027',
-                'description' => 'Software development lifecycle, requirements engineering, and design patterns.',
-                'prerequisite_id' => null,
-                'status' => 'active',
+                'description'   => 'Laravel, Eloquent ORM, Sessions, Validation, and Ajax.',
+                'status'        => 'active',
             ]
         );
     }

@@ -1,3 +1,8 @@
+@php
+    /** @var \App\Models\User|null $user */
+    $user = Auth::user();
+@endphp
+
 <div class="card-body p-0">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -7,7 +12,7 @@
                     <th>Course Name</th>
                     <th>Prerequisite</th>
                     <th>Credit Hours</th>
-                    <th>Department</th>
+                    <th>Semester</th>
                     <th>Instructor</th>
                     <th>Status</th>
                     <th class="text-end">Actions</th>
@@ -32,7 +37,7 @@
                         </td>
 
                         <td>{{ $course->credit_hours }} hrs</td>
-                        <td>{{ $course->department->department_name ?? 'N/A' }}</td>
+                        <td>{{ $course->semester->semester_name ?? 'N/A' }}</td>
                         <td>{{ $course->instructor->full_name ?? 'N/A' }}</td>
                         <td>
                             @if($course->status === 'active')
@@ -45,12 +50,15 @@
                             <a href="{{ route('courses.show', $course->course_id) }}" class="btn btn-sm btn-outline-info" title="View Details">
                                 <i class="bi bi-eye"></i>
                             </a>
-                            <a href="{{ route('courses.edit', $course->course_id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
-                                <i class="bi bi-pencil"></i>
-                            </a>
 
-                            {{-- Manager exclusive actions: status toggle & delete --}}
-                            @if(Auth::check() && (optional(Auth::user()->role)->role_name === 'manager' || Auth::user()->role_id == 1))
+                            @if($user && $user->canWriteCourses())
+                                <a href="{{ route('courses.edit', $course->course_id) }}" class="btn btn-sm btn-outline-primary" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                            @endif
+
+                            {{-- Manager & Admin exclusive actions: status toggle & delete --}}
+                            @if($user && $user->canManageCourses())
                                 <form action="{{ route('courses.toggle-status', $course->course_id) }}" method="POST" class="d-inline">
                                     @csrf
                                     @method('PATCH')

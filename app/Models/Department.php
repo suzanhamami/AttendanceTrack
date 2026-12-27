@@ -11,8 +11,13 @@ class Department extends Model
     public $timestamps = false;
     protected $fillable = ['department_name'];
 
-    public function courses(): HasMany
-    {
-        return $this->hasMany(Course::class, 'department_id', 'department_id');
-    }
+public function courses(): HasMany
+{
+    return $this->hasMany(Course::class, 'department_id', 'department_id');
+}
+
+public function users(): HasMany
+{
+    return $this->hasMany(User::class, 'department_id', 'department_id');
+}
 }
