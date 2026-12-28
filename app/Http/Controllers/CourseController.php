@@ -9,6 +9,7 @@ use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class CourseController extends Controller
 {
@@ -49,8 +50,9 @@ class CourseController extends Controller
 
         $semesters = Semester::all();
         $instructors = User::where('status', 'active')
-            ->whereHas('role', fn($q) => $q->where('role_name', '!=', 'student'))
-            ->get();
+    ->where('department_id', 4) // Lectures & Attendance (Instructors block)
+    ->whereHas('role', fn($q) => $q->where('role_name', '!=', 'student'))
+    ->get();
 
         return view('courses.index', compact(
             'courses',
@@ -66,6 +68,7 @@ class CourseController extends Controller
     {
         $semesters = Semester::all();
         $instructors = User::where('status', 'active')
+            ->where('department_id', 4) // Lectures & Attendance (Instructors block)
             ->whereHas('role', fn($q) => $q->where('role_name', '!=', 'student'))
             ->get();
         $prerequisites = Course::active()->get(); // Using scopeActive()
@@ -131,18 +134,26 @@ class CourseController extends Controller
             ->with('success', 'Course status updated successfully.');
     }
 
-    public function destroy(Course $course)
-    {
-        if (Course::where('prerequisite_id', $course->course_id)->exists()) {
-            return back()->with('error', 'Cannot delete course: it is a prerequisite for another course.');
-        }
-
-        $course->delete();
-
-        return redirect()
-            ->route('courses.index')
-            ->with('success', 'Course deleted successfully.');
+   public function destroy(Course $course)
+{
+    if (Course::where('prerequisite_id', $course->course_id)->exists()) {
+        return back()->with('error', 'Cannot delete course: it is a prerequisite for another course.');
     }
+
+    if (Schema::hasTable('sections') && DB::table('sections')->where('course_id', $course->course_id)->exists()) {
+        return back()->with('error', 'Cannot delete course: it is linked to one or more sections.');
+    }
+
+    if (Schema::hasTable('lectures') && DB::table('lectures')->where('course_id', $course->course_id)->exists()) {
+        return back()->with('error', 'Cannot delete course: it is linked to one or more lectures.');
+    }
+
+    $course->delete();
+
+    return redirect()
+        ->route('courses.index')
+        ->with('success', 'Course deleted successfully.');
+}
 
     public function trash()
     {
