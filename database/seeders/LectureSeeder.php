@@ -54,7 +54,7 @@ class LectureSeeder extends Seeder
         foreach ($lectures as $item) {
             $section = $item['section'];
 
-            Lecture::firstOrCreate(
+            Lecture::withTrashed()->firstOrCreate(
                 [
                     'title' => $item['title'],
                     'lecture_date' => $item['lecture_date'],

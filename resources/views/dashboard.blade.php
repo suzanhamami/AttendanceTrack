@@ -1,4 +1,4 @@
-@extends('layouts.attendance')
+@extends('layouts.app')
 @section('title', 'Dashboard - AttendanceTrack')
 @section('content')
 <div class="d-flex justify-content-between align-items-center mb-4">

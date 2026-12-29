@@ -1,4 +1,4 @@
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Record Attendance')
 
@@ -56,7 +56,7 @@
             <div class="mb-3">
                 <label class="form-label">Notes (Optional)</label>
                 <textarea name="notes" class="form-control"
-                          maxlength="255" rows="3">{{ old('notes') }}</textarea>
+                          maxlength="254" rows="3">{{ old('notes') }}</textarea>
             </div>
 
             <button type="submit" class="btn btn-primary">

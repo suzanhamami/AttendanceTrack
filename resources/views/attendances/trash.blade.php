@@ -1,5 +1,5 @@
 
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Deleted Attendance Records')
 

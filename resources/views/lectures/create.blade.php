@@ -1,5 +1,5 @@
 
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Add Lecture')
 
@@ -22,7 +22,7 @@
 <div class="card">
     <div class="card-body p-4">
 
-        <form action="{{ route('lectures.store') }}" method="POST">
+        <form action="{{ route('lectures.store') }}" method="POST" data-lecture-form>
 
             @csrf
 
@@ -44,6 +44,7 @@
 
                     <input type="date"
                            name="lecture_date"
+                           max="{{ today()->toDateString() }}"
                            class="form-control"
                            value="{{ old('lecture_date') }}"
                            
@@ -69,6 +70,7 @@
                        class="form-control"
                        value="{{ old('duration') }}"
                        min="1"
+                       max="4294967295"
                        required>
             </div>
 
@@ -83,6 +85,8 @@
 
                     @foreach($sections as $section)
                         <option value="{{ $section->section_id }}"
+                            data-course-id="{{ $section->course_id }}"
+                            data-instructor-id="{{ $section->instructor_id }}"
                             {{ old('section_id') == $section->section_id ? 'selected' : '' }}>
 
                             {{ $section->section_name ?? 'Section #' . $section->section_id }}
@@ -104,6 +108,7 @@
 
                     @foreach($courses as $course)
                         <option value="{{ $course->course_id }}"
+                            data-instructor-id="{{ $course->instructor_id }}"
                             {{ old('course_id') == $course->course_id ? 'selected' : '' }}>
 
                             {{ $course->course_name ?? 'Course #' . $course->course_id }}
@@ -139,7 +144,7 @@
                 </select>
 
                 <small class="text-muted">
-                    Choose the instructor assigned to your selected section.
+                    The instructor must be assigned to both the course and the section.
                 </small>
             </div>
 
@@ -160,3 +165,7 @@
 </div>
 
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/lecture-form.js') }}" defer></script>
+@endpush

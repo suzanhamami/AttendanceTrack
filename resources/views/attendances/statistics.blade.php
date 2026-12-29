@@ -1,5 +1,5 @@
 
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Attendance Statistics')
 

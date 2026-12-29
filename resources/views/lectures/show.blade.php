@@ -1,5 +1,5 @@
 
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Lecture Details')
 
@@ -13,7 +13,7 @@
         </p>
     </div>
 
-    <a href="{{ route('lectures.index') }}"
+    <a href="{{ route($studentView ? 'student.lectures.index' : 'lectures.index') }}"
        class="btn btn-secondary">
         Back to Lectures
     </a>
@@ -82,10 +82,12 @@
 
         </table>
 
+        @unless($studentView)
         <a href="{{ route('lectures.edit', $lecture->id) }}"
            class="btn btn-warning">
             Edit Lecture
         </a>
+        @endunless
 
     </div>
 </div>
@@ -94,7 +96,7 @@
     <div class="card-body p-4">
 
         <h4 class="fw-bold mb-3">
-            Attendance Records
+            {{ $studentView ? 'My Attendance' : 'Attendance Records' }}
         </h4>
 
         <div class="table-responsive">

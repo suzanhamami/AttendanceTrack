@@ -1,20 +1,21 @@
 
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Lecture Management')
 
 @section('content')
 
+@include('lectures.navigation')
+
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div>
-        <h2 class="fw-bold">Lecture Management</h2>
-        <p class="text-muted">View and manage university lectures.</p>
+        <h2 class="fw-bold">{{ $studentView ? 'My Lectures' : 'Lecture Management' }}</h2>
     </div>
 
+    @unless($studentView)
     <div class="d-flex gap-2 flex-wrap">
 
-        {{-- HW4 - Deleted Records (Manager Only) --}}
-        @if(strtolower(auth()->user()?->role?->role_name ?? '') === 'manager')
+        @if(in_array(strtolower(auth()->user()->role?->role_name ?? ''), ['admin', 'manager'], true))
             <a href="{{ route('lectures.trash') }}"
                class="btn btn-outline-secondary">
                 Deleted Records
@@ -26,16 +27,18 @@
         </a>
 
     </div>
+    @endunless
 </div>
 
 {{-- HW4 - Query Scope Filters and Dynamic Pagination --}}
-<form method="GET" action="{{ route('lectures.index') }}" class="mb-4">
+<form method="GET" action="{{ route($studentView ? 'student.lectures.index' : 'lectures.index') }}" class="mb-4" data-module4-filters>
     <div class="row g-3">
 
     {{-- HW4 - Text Search --}}
     <div class="col-12">
-        <label class="form-label">Search Lectures</label>
+        <label for="lecture-search" class="form-label">Search Lectures</label>
         <input type="text"
+               id="lecture-search"
                name="search"
                class="form-control"
                placeholder="Search by lecture title..."
@@ -72,6 +75,18 @@
         </div>
 
         <div class="col-md-2">
+            <label for="lecture-instructor" class="form-label">Instructor</label>
+            <select id="lecture-instructor" name="instructor_id" class="form-select">
+                <option value="">All Instructors</option>
+                @foreach($instructors as $instructor)
+                    <option value="{{ $instructor->user_id }}" @selected(request('instructor_id') == $instructor->user_id)>
+                        {{ $instructor->full_name }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="col-md-3">
             <label class="form-label">Lecture Date</label>
             <input type="date"
                    name="lecture_date"
@@ -97,8 +112,8 @@
                 Filter
             </button>
 
-            <a href="{{ route('lectures.index') }}"
-               class="btn btn-secondary">
+            <a href="{{ route($studentView ? 'student.lectures.index' : 'lectures.index') }}"
+               class="btn btn-secondary" data-module4-reset>
                 Reset
             </a>
         </div>
@@ -106,82 +121,13 @@
     </div>
 </form>
 
-<div class="card">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Title</th>
-                        <th>Date</th>
-                        <th>Time</th>
-                        <th>Duration</th>
-                        <th>Section</th>
-                        <th>Course</th>
-                        <th>Instructor</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-
-                <tbody>
-                    @forelse($lectures as $lecture)
-                        <tr>
-                            <td>{{ $lecture->id }}</td>
-                            <td>{{ $lecture->title }}</td>
-                            <td>{{ $lecture->lecture_date->format('Y-m-d') }}</td>
-                            <td>{{ $lecture->lecture_time }}</td>
-                            <td>{{ $lecture->duration }} min</td>
-                            <td>{{ $lecture->section?->section_name ?? 'N/A' }}</td>
-                            <td>{{ $lecture->course?->course_name ?? 'N/A' }}</td>
-                            <td>{{ $lecture->instructor?->full_name ?? 'N/A' }}</td>
-
-                            <td>
-                                <div class="d-flex gap-1 flex-wrap">
-
-                                    <a href="{{ route('lectures.show', $lecture->id) }}"
-                                       class="btn btn-info btn-sm text-white">
-                                        View
-                                    </a>
-
-                                    <a href="{{ route('lectures.edit', $lecture->id) }}"
-                                       class="btn btn-warning btn-sm">
-                                        Edit
-                                    </a>
-
-                                    @if(strtolower(auth()->user()?->role?->role_name ?? '') === 'manager')
-                                        <form action="{{ route('lectures.destroy', $lecture->id) }}"
-                                              method="POST"
-                                              onsubmit="return confirm('Delete this lecture? You can restore it from Deleted Records.')">
-                                            @csrf
-                                            @method('DELETE')
-
-                                            <button type="submit" class="btn btn-danger btn-sm">
-                                                Delete
-                                            </button>
-                                        </form>
-                                    @endif
-
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="9" class="text-center py-4">
-                                No lectures found.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-
-        {{-- HW4 - Pagination --}}
-        <div class="d-flex justify-content-center mt-3">
-            {{ $lectures->links('pagination::bootstrap-5') }}
-        </div>
-
-    </div>
+<p class="alert alert-danger" data-filter-error role="alert" hidden>Could not refresh results. Please try again.</p>
+<div data-filter-results aria-live="polite">
+    @include('lectures.results')
 </div>
-
 @endsection
+
+@push('scripts')
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="{{ asset('js/module4-filters.js') }}" defer></script>
+@endpush

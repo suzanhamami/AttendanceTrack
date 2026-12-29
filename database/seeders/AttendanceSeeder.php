@@ -45,7 +45,7 @@ class AttendanceSeeder extends Seeder
         ];
 
         foreach ($records as $record) {
-            $lecture = Lecture::where(
+            $lecture = Lecture::withTrashed()->where(
                 'title',
                 $record['lecture']
             )->firstOrFail();
@@ -55,7 +55,11 @@ class AttendanceSeeder extends Seeder
                 $record['student']
             )->firstOrFail();
 
-            Attendance::firstOrCreate(
+            if ($lecture->trashed() || !$lecture->hasEnrolledStudent($student->getKey())) {
+                continue;
+            }
+
+            Attendance::withTrashed()->firstOrCreate(
                 [
                     'lecture_id' => $lecture->getKey(),
                     'student_id' => $student->getKey(),
@@ -63,7 +67,6 @@ class AttendanceSeeder extends Seeder
                 [
                     'status' => $record['status'],
                     'notes' => $record['notes'],
-                    'recorded_at' => now(),
                 ]
             );
         }

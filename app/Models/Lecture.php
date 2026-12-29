@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class Lecture extends Model
@@ -87,6 +88,15 @@ class Lecture extends Model
         return $this->hasMany(Attendance::class, 'lecture_id', 'id');
     }
 
+    public function hasEnrolledStudent(int $studentId): bool
+    {
+        return DB::table('student_section')
+            ->where('student_id', $studentId)
+            ->where('section_id', $this->section_id)
+            ->where('registration_date', '<=', $this->lecture_date->toDateString())
+            ->exists();
+    }
+
     // HW4 - Local Query Scopes
 
     public function scopeByCourse(Builder $query, int $courseId)
@@ -102,6 +112,17 @@ class Lecture extends Model
     public function scopeByDate(Builder $query, string $date)
     {
         return $query->whereDate('lecture_date', $date);
+    }
+
+    public function scopeForStudent(Builder $query, int $studentId)
+    {
+        return $query->whereDate('lectures.lecture_date', '<=', today())
+            ->whereExists(function ($enrollments) use ($studentId) {
+                $enrollments->from('student_section')
+                    ->where('student_id', $studentId)
+                    ->whereColumn('student_section.section_id', 'lectures.section_id')
+                    ->whereColumn('student_section.registration_date', '<=', 'lectures.lecture_date');
+            });
     }
 
     // HW4 - Text Search Scope

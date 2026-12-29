@@ -1,4 +1,4 @@
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Attendance Details')
 
@@ -34,9 +34,11 @@
             </tr>
         </table>
 
+        @if(!$studentView && $attendance->canBeEdited())
         <a href="{{ route('attendances.edit', $attendance->id) }}"
            class="btn btn-warning">Edit</a>
-        <a href="{{ route('attendances.index') }}"
+        @endif
+        <a href="{{ route($studentView ? 'student.attendances.index' : 'attendances.index') }}"
            class="btn btn-secondary">Back</a>
     </div>
 </div>

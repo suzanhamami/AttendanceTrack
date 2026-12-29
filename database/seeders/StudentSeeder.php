@@ -76,14 +76,16 @@ class StudentSeeder extends Seeder
             ]
         );
 
-        // 4. Seed Student-Section Pivot (Table 9: student_section)
+        // Demo enrollments start before the November lectures. Existing enrollments keep their dates.
+        $demoRegistrationDate = '2026-11-01';
+
         StudentSection::firstOrCreate(
             [
                 'student_id' => $student1->getKey(),
                 'section_id' => $section1->getKey(),
             ],
             [
-                'registration_date' => now(),
+                'registration_date' => $demoRegistrationDate,
             ]
         );
 
@@ -93,7 +95,7 @@ class StudentSeeder extends Seeder
                 'section_id' => $section1->getKey(),
             ],
             [
-                'registration_date' => now(),
+                'registration_date' => $demoRegistrationDate,
             ]
         );
 
@@ -103,7 +105,7 @@ class StudentSeeder extends Seeder
                 'section_id' => $section2->getKey(),
             ],
             [
-                'registration_date' => now(),
+                'registration_date' => $demoRegistrationDate,
             ]
         );
     }

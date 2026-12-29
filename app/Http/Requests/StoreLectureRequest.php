@@ -18,22 +18,25 @@ class StoreLectureRequest extends FormRequest
     {
         return [
             'title' => 'required|string|between:3,200',
-            'lecture_date' => 'required|date',
+            'lecture_date' => 'required|date_format:Y-m-d|before_or_equal:today',
             'lecture_time' => 'required|date_format:H:i',
-            'duration' => 'required|integer|min:1',
+            'duration' => 'required|integer|min:1|max:4294967295',
 
             'section_id' => [
                 'required',
+                'integer',
                 Rule::exists('sections', 'section_id'),
             ],
 
             'course_id' => [
                 'required',
+                'integer',
                 Rule::exists('courses', 'course_id'),
             ],
 
             'instructor_id' => [
                 'required',
+                'integer',
                 Rule::exists('users', 'user_id'),
             ],
         ];
@@ -47,23 +50,32 @@ class StoreLectureRequest extends FormRequest
                 return;
             }
 
-            $section = Section::find($this->input('section_id'));
+            $section = Section::with('course')->find($this->integer('section_id'));
 
             if (!$section) {
+                $validator->errors()->add('section_id', 'The selected section no longer exists.');
                 return;
             }
 
-            if ((int) $section->course_id !== (int) $this->input('course_id')) {
+            $courseMatchesSection = (int) $section->course_id === $this->integer('course_id');
+            $instructorId = $this->integer('instructor_id');
+
+            if (!$courseMatchesSection) {
                 $validator->errors()->add(
                     'course_id',
                     'The course must match the selected section.'
                 );
             }
 
-            if ((int) $section->instructor_id !== (int) $this->input('instructor_id')) {
+            if ((int) $section->instructor_id !== $instructorId) {
                 $validator->errors()->add(
                     'instructor_id',
                     'The instructor must match the selected section.'
+                );
+            } elseif ($courseMatchesSection && (int) $section->course?->instructor_id !== $instructorId) {
+                $validator->errors()->add(
+                    'instructor_id',
+                    'The instructor must be responsible for the selected course.'
                 );
             }
         });

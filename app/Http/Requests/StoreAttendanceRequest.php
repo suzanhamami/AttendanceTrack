@@ -7,7 +7,6 @@ use App\Models\Lecture;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
-use Illuminate\Support\Facades\DB;
 
 class StoreAttendanceRequest extends FormRequest
 {
@@ -21,20 +20,22 @@ class StoreAttendanceRequest extends FormRequest
         return [
             'lecture_id' => [
                 'required',
-                Rule::exists('lectures', 'id'),
+                'integer',
+                Rule::exists('lectures', 'id')->withoutTrashed(),
             ],
 
             'student_id' => [
                 'required',
+                'integer',
                 Rule::exists('students', 'student_id'),
             ],
 
             'status' => [
                 'required',
-                Rule::in(['present', 'absent', 'late', 'excused']),
+                Rule::in(Attendance::STATUSES),
             ],
 
-            'notes' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:254',
         ];
     }
 
@@ -51,7 +52,7 @@ class StoreAttendanceRequest extends FormRequest
             'status.in' => 'The selected attendance status is invalid.',
 
             'notes.string' => 'Notes must be text.',
-            'notes.max' => 'Notes cannot exceed 255 characters.',
+            'notes.max' => 'Notes must be shorter than 255 characters.',
         ];
     }
 
@@ -66,37 +67,30 @@ class StoreAttendanceRequest extends FormRequest
             $lecture = Lecture::find($this->input('lecture_id'));
 
             if (!$lecture) {
+                $validator->errors()->add('lecture_id', 'The selected lecture no longer exists.');
                 return;
             }
 
             // Check student enrollment in the lecture section
-            $enrolled = DB::table('student_section')
-                ->where('student_id', $this->input('student_id'))
-                ->where('section_id', $lecture->section_id)
-                ->exists();
-
-            if (!$enrolled) {
+            if (!$lecture->hasEnrolledStudent($this->integer('student_id'))) {
                 $validator->errors()->add(
                     'student_id',
-                    'This student is not enrolled in the lecture section.'
+                    'This student was not enrolled in the lecture section on the lecture date.'
                 );
 
                 return;
             }
 
             // Prevent duplicate attendance records
-            $exists = Attendance::where(
-                'lecture_id',
-                $this->input('lecture_id')
-            )
+            $existingAttendance = Attendance::withTrashed()
+                ->where('lecture_id', $lecture->id)
                 ->where('student_id', $this->input('student_id'))
-                ->exists();
+                ->first();
 
-            if ($exists) {
-                $validator->errors()->add(
-                    'student_id',
-                    'Attendance has already been recorded for this student and lecture.'
-                );
+            if ($existingAttendance) {
+                $validator->errors()->add('student_id', $existingAttendance->trashed()
+                    ? 'Attendance for this student and lecture is in Deleted Records.'
+                    : 'Attendance has already been recorded for this student and lecture.');
             }
         });
     }

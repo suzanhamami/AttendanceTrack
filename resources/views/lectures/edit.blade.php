@@ -1,5 +1,5 @@
 
-@extends('layouts.attendance')
+@extends('layouts.app')
 
 @section('title', 'Edit Lecture')
 
@@ -23,10 +23,18 @@
     <div class="card-body p-4">
 
         <form action="{{ route('lectures.update', $lecture->id) }}"
-              method="POST">
+              method="POST"
+              data-lecture-form
+              data-original-section="{{ $lecture->section_id }}"
+              data-original-course="{{ $lecture->course_id }}"
+              data-original-instructor="{{ $lecture->instructor_id }}">
 
             @csrf
             @method('PUT')
+
+            @if($lecture->has_attendance)
+                <p class="alert alert-info">Attendance has been recorded. The date, section, course and instructor are locked.</p>
+            @endif
 
             <div class="mb-3">
                 <label class="form-label">Lecture Title</label>
@@ -47,6 +55,8 @@
 
                     <input type="date"
                            name="lecture_date"
+                           max="{{ today()->toDateString() }}"
+                           @readonly($lecture->has_attendance)
                            class="form-control"
                            value="{{ old('lecture_date', $lecture->lecture_date->format('Y-m-d')) }}"
                            
@@ -73,6 +83,7 @@
                        class="form-control"
                        value="{{ old('duration', $lecture->duration) }}"
                        min="1"
+                       max="4294967295"
                        required>
             </div>
 
@@ -81,12 +92,15 @@
 
                 <select name="section_id"
                         class="form-select"
+                        @disabled($lecture->has_attendance)
                         required>
 
                     <option value="">Select Section</option>
 
                     @foreach($sections as $section)
                         <option value="{{ $section->section_id }}"
+                            data-course-id="{{ $section->course_id }}"
+                            data-instructor-id="{{ $section->instructor_id }}"
                             {{ old('section_id', $lecture->section_id) == $section->section_id ? 'selected' : '' }}>
 
                             {{ $section->section_name ?? 'Section #' . $section->section_id }}
@@ -95,6 +109,9 @@
                     @endforeach
 
                 </select>
+                @if($lecture->has_attendance)
+                    <input type="hidden" name="section_id" value="{{ $lecture->section_id }}">
+                @endif
             </div>
 
             <div class="mb-3">
@@ -102,12 +119,14 @@
 
                 <select name="course_id"
                         class="form-select"
+                        @disabled($lecture->has_attendance)
                         required>
 
                     <option value="">Select Course</option>
 
                     @foreach($courses as $course)
                         <option value="{{ $course->course_id }}"
+                            data-instructor-id="{{ $course->instructor_id }}"
                             {{ old('course_id', $lecture->course_id) == $course->course_id ? 'selected' : '' }}>
 
                             {{ $course->course_name ?? 'Course #' . $course->course_id }}
@@ -116,6 +135,9 @@
                     @endforeach
 
                 </select>
+                @if($lecture->has_attendance)
+                    <input type="hidden" name="course_id" value="{{ $lecture->course_id }}">
+                @endif
             </div>
 
             <div class="mb-3">
@@ -123,6 +145,7 @@
 
                 <select name="instructor_id"
                         class="form-select"
+                        @disabled($lecture->has_attendance)
                         required>
 
                     <option value="">Select Instructor</option>
@@ -138,8 +161,12 @@
 
                 </select>
 
+                @if($lecture->has_attendance)
+                    <input type="hidden" name="instructor_id" value="{{ $lecture->instructor_id }}">
+                @endif
+
                 <small class="text-muted">
-                    The course and instructor must match the selected section.
+                    The instructor must be assigned to both the course and the section.
                 </small>
             </div>
 
@@ -162,3 +189,7 @@
 </div>
 
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/lecture-form.js') }}" defer></script>
+@endpush

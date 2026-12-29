@@ -9,25 +9,31 @@ use App\Models\Lecture;
 use App\Models\Section;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class LectureController extends Controller
 {
     // HW4 - Display lectures with scopes and pagination
     public function index(Request $request)
     {
+        $studentId = $request->attributes->get('module4_student_id');
+        $studentView = $studentId !== null;
         $request->validate([
-            'course_id' => 'nullable|integer',
-            'section_id' => 'nullable|integer',
+            'course_id' => $studentView ? 'nullable|integer' : 'nullable|integer|exists:courses,course_id',
+            'section_id' => $studentView ? 'nullable|integer' : 'nullable|integer|exists:sections,section_id',
+            'instructor_id' => $studentView ? 'nullable|integer' : 'nullable|integer|exists:users,user_id',
             'lecture_date' => 'nullable|date_format:Y-m-d',
             'per_page' => 'nullable|integer|in:5,10,20',
             'search' => 'nullable|string|max:255',
         ]);
 
-        $query = Lecture::with([
-            'section',
-            'course',
-            'instructor',
-        ]);
+        $availableLectures = Lecture::query();
+        if ($studentView) {
+            $availableLectures->forStudent($studentId);
+        }
+
+        $query = (clone $availableLectures)->with(['section', 'course', 'instructor']);
 
         if ($request->filled('course_id')) {
             $query->byCourse($request->integer('course_id'));
@@ -35,6 +41,10 @@ class LectureController extends Controller
 
         if ($request->filled('section_id')) {
             $query->bySection($request->integer('section_id'));
+        }
+
+        if ($request->filled('instructor_id')) {
+            $query->where('instructor_id', $request->integer('instructor_id'));
         }
 
         if ($request->filled('lecture_date')) {
@@ -46,21 +56,34 @@ class LectureController extends Controller
             $query->search($request->input('search'));
         }
 
-        $perPage = $request->filled('per_page')
-    ? $request->integer('per_page')
-    : 5;
-
-        $lectures = $query->orderBy('lecture_date', 'desc')
-            ->paginate($perPage)
+        $lectures = $query->orderByDesc('lecture_date')
+            ->orderByDesc('id')
+            ->paginate($request->integer('per_page') ?: 5)
             ->withQueryString();
 
-        $courses = Course::orderBy('course_id')->get();
-        $sections = Section::orderBy('section_id')->get();
+        if ($request->ajax()) {
+            return view('lectures.results', compact('lectures', 'studentView'));
+        }
+
+        $courses = Course::orderBy('course_id');
+        $sections = Section::orderBy('section_id');
+        if ($studentView) {
+            $courses->whereIn('course_id', (clone $availableLectures)->select('course_id'));
+            $sections->whereIn('section_id', (clone $availableLectures)->select('section_id'));
+        }
+
+        $instructors = User::whereIn('user_id', $availableLectures->select('instructor_id'))
+            ->orderBy('full_name')
+            ->get();
+        $courses = $courses->get();
+        $sections = $sections->get();
 
         return view('lectures.index', compact(
             'lectures',
             'courses',
-            'sections'
+            'sections',
+            'instructors',
+            'studentView'
         ));
     }
 
@@ -69,7 +92,7 @@ class LectureController extends Controller
     {
         $sections = Section::orderBy('section_id')->get();
         $courses = Course::orderBy('course_id')->get();
-        $instructors = User::orderBy('user_id')->get();
+        $instructors = User::whereIn('user_id', Section::query()->select('instructor_id'))->orderBy('full_name')->get();
 
         return view('lectures.create', compact(
             'sections',
@@ -91,26 +114,34 @@ class LectureController extends Controller
     }
 
     // Display lecture details
-    public function show(int $id)
+    public function show(Request $request, int $id)
     {
-        $lecture = Lecture::with([
-            'section',
-            'course',
-            'instructor',
-            'attendances.student',
-        ])->findOrFail($id);
+        $studentId = $request->attributes->get('module4_student_id');
+        $studentView = $studentId !== null;
+        $query = Lecture::with(['section', 'course', 'instructor', 'attendances.student']);
 
-        return view('lectures.show', compact('lecture'));
+        if ($studentView) {
+            $query->forStudent($studentId)
+                ->with(['attendances' => fn ($attendance) => $attendance->where('student_id', $studentId)]);
+        }
+
+        $lecture = $query->findOrFail($id);
+
+        return view('lectures.show', compact('lecture', 'studentView'));
     }
 
     // Display the form for editing a lecture
     public function edit(int $id)
     {
-        $lecture = Lecture::findOrFail($id);
+        $lecture = Lecture::withExists(['attendances as has_attendance' => fn ($query) => $query->withTrashed()])
+            ->findOrFail($id);
 
         $sections = Section::orderBy('section_id')->get();
         $courses = Course::orderBy('course_id')->get();
-        $instructors = User::orderBy('user_id')->get();
+        $instructors = User::whereIn('user_id', Section::query()->select('instructor_id'))
+            ->orWhere('user_id', $lecture->instructor_id)
+            ->orderBy('full_name')
+            ->get();
 
         return view('lectures.edit', compact(
             'lecture',
@@ -121,13 +152,24 @@ class LectureController extends Controller
     }
 
     // Update an existing lecture
-    public function update(UpdateLectureRequest $request, int $id)
+    public function update(UpdateLectureRequest $request, Lecture $lecture)
     {
-        $lecture = Lecture::findOrFail($id);
-
         $data = $request->validated();
 
-        $lecture->update($data);
+        // Share the lecture lock with attendance recording to protect the saved assignment.
+        DB::transaction(function () use ($lecture, $data) {
+            $lecture = Lecture::lockForUpdate()->findOrFail($lecture->getKey());
+            $lecture->fill($data);
+
+            if ($lecture->isDirty(['lecture_date', 'section_id', 'course_id', 'instructor_id'])
+                && $lecture->attendances()->withTrashed()->exists()) {
+                throw ValidationException::withMessages([
+                    'section_id' => 'The date, section, course and instructor cannot change after attendance has been recorded.',
+                ]);
+            }
+
+            $lecture->save();
+        });
 
         return redirect()
             ->route('lectures.index')
@@ -137,15 +179,18 @@ class LectureController extends Controller
     // HW4 - Soft delete a lecture
     public function destroy(int $id)
     {
-        $lecture = Lecture::findOrFail($id);
+        // Hold the lecture lock until the attendance check and deletion finish.
+        $deleted = DB::transaction(function () use ($id) {
+            $lecture = Lecture::lockForUpdate()->findOrFail($id);
 
-        if ($lecture->attendances()->withTrashed()->exists()) {
+            return !$lecture->attendances()->withTrashed()->exists() && $lecture->delete();
+        });
+
+        if (!$deleted) {
             return redirect()
                 ->route('lectures.index')
                 ->with('error', 'Cannot delete a lecture with attendance records.');
         }
-
-        $lecture->delete();
 
         return redirect()
             ->route('lectures.index')

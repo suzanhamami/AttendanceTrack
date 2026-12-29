@@ -11,6 +11,8 @@ class Attendance extends Model
 {
     use SoftDeletes;
 
+    public const STATUSES = ['present', 'absent', 'late', 'excused'];
+
     protected $table = 'attendances';
 
     protected $fillable = [
@@ -83,6 +85,11 @@ class Attendance extends Model
     public function student()
     {
         return $this->belongsTo(Student::class, 'student_id', 'student_id');
+    }
+
+    public function canBeEdited(): bool
+    {
+        return $this->recorded_at !== null && $this->recorded_at->gte(now()->subHours(24));
     }
 
     // HW4 - Local Query Scopes
